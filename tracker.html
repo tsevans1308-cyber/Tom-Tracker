@@ -1,0 +1,3123 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2761
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\froman\fcharset0 Times-Roman;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="en">\
+<head>\
+<meta charset="UTF-8">\
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
+<meta name="theme-color" content="#0a0a0b">\
+<title>Tom Lifts Tracker</title>\
+\
+<script>\
+const CONFIG = \{\
+  appTitle: "Tom Lifts Tracker",\
+\
+  // Weight unit shown everywhere. "kg" or "lb".\
+  units: "kg",\
+\
+  // Gyms you train at. Add as many as you want.\
+  // `id` must be a short unique slug (no spaces). `name` is what people see.\
+  gyms: [\
+    \{ id: "camperdown", name: "Camperdown Fitness" \}\
+  ],\
+\
+  // Training split.\
+  // Custom split requested: Chest, Legs, Back, Chest, Back\
+  days: [\
+    \{ id: "chest", name: "Chest" \},\
+    \{ id: "legs",  name: "Legs" \},\
+    \{ id: "back",  name: "Back" \}\
+  ],\
+\
+  // Split rotation \'97 the order your training days cycle through.\
+  // Uses custom 5-day cycle plus a standard rest day to complete the loop.\
+  splitRotation: ["chest", "legs", "back", "chest", "back", "rest"],\
+\
+  // Anchor: pair a real calendar date with which split day fell on it.\
+  // The rotation advances from this point. Set `date` to a recent day\
+  // when you knew what split you were on, and `splitId` to that day.\
+  splitAnchor: \{\
+    date: "2026-05-20",\
+    splitId: "chest"\
+  \},\
+\
+  // Progression rule: hit this many reps on the top set \uc0\u8594  coach tells you\
+  // to add weight next session.\
+  upgradeAtReps: 8,\
+\
+  // Composition estimate (optional, for the weight chart).\
+  // Estimates how much of recent weight change is muscle vs fat by\
+  // cross-referencing the strength trend.\
+  composition: \{\
+    enabled: true,\
+    yearsTraining: 2,        // 1 = beginner, 2 = intermediate, 3+ = advanced\
+    windowDays: 30           // window to compute weight + strength change\
+  \},\
+\
+  // Starter exercise list.\
+  // Pre-seeded with key requested compounds mapped onto corresponding split days.\
+  defaultExercises: [\
+    \{ name: "Squat",                 gym: "camperdown", day: "legs",  repMin: 5, repMax: 8,  step: 5.0, startWeight: 80 \},\
+    \{ name: "Incline Smith Machine", gym: "camperdown", day: "chest", repMin: 6, repMax: 10, step: 2.5, startWeight: 60 \},\
+    \{ name: "T-Bar row",             gym: "camperdown", day: "back",  repMin: 6, repMax: 10, step: 2.5, startWeight: 40 \}\
+  ]\
+\};\
+</script>\
+\
+<style>\
+:root \{\
+  --bg: #0a0a0b;\
+  --bg-card: #111113;\
+  --text-1: #ffffff;\
+  --text-2: rgba(255,255,255,0.6);\
+  --text-3: rgba(255,255,255,0.4);\
+  --text-4: rgba(255,255,255,0.25);\
+  --border: rgba(255,255,255,0.06);\
+  --border-strong: rgba(255,255,255,0.14);\
+  --accent: #ffffff;\
+  --good: #6ee7b7;\
+  --warn: #fbbf24;\
+  --bad: #ff8a8a;\
+  --font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;\
+  --font-mono: ui-monospace, SF Mono, Menlo, Consolas, monospace;\
+\}\
+* \{ box-sizing: border-box; \}\
+html, body \{\
+  margin: 0; padding: 0;\
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, #14141a 0%, #0a0a0b 60%);\
+  color: var(--text-1);\
+  font-family: var(--font);\
+  -webkit-font-smoothing: antialiased;\
+  -webkit-text-size-adjust: 100%;\
+  min-height: 100vh;\
+  overflow-x: hidden;\
+  width: 100%;\
+  max-width: 100vw;\
+\}\
+.po-shell \{\
+  width: 100%; max-width: min(720px, 100vw);\
+  margin: 0 auto;\
+  padding: 24px 16px calc(40px + env(safe-area-inset-bottom));\
+  box-sizing: border-box;\
+\}\
+.po-shell *, .tabbar * \{ min-width: 0; \}\
+img, video, canvas, svg \{ max-width: 100%; \}\
+\
+/* ---------- Bottom tab bar (shared with dashboard) ---------- */\
+.tabbar \{\
+  position: fixed;\
+  left: 0;\
+  right: 0;\
+  bottom: 0;\
+  z-index: 50;\
+  display: flex;\
+  justify-content: center;\
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));\
+  background: linear-gradient(180deg, rgba(10,10,11,0) 0%, rgba(10,10,11,0.78) 38%, rgba(10,10,11,0.94) 100%);\
+  backdrop-filter: blur(14px);\
+  -webkit-backdrop-filter: blur(14px);\
+  pointer-events: none;\
+\}\
+.tabbar-inner \{\
+  pointer-events: auto;\
+  display: flex;\
+  width: 100%;\
+  max-width: 460px;\
+  gap: 6px;\
+  padding: 6px;\
+  background: rgba(20, 20, 22, 0.72);\
+  border: 1px solid var(--border);\
+  border-radius: 18px;\
+  box-shadow: 0 12px 36px rgba(0,0,0,0.55);\
+\}\
+.tab \{\
+  flex: 1 1 0;\
+  display: inline-flex;\
+  align-items: center;\
+  justify-content: center;\
+  gap: 8px;\
+  padding: 12px 14px;\
+  border-radius: 13px;\
+  font-size: 14px;\
+  font-weight: 600;\
+  letter-spacing: 0.01em;\
+  color: var(--text-2);\
+  text-decoration: none;\
+  background: transparent;\
+  border: 1px solid transparent;\
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.tab:hover \{ color: var(--text-1); \}\
+.tab[aria-current="page"] \{\
+  color: var(--text-1);\
+  background: rgba(255,255,255,0.06);\
+  border-color: rgba(255,255,255,0.10);\
+\}\
+.tab-icon \{\
+  width: 18px;\
+  height: 18px;\
+  display: inline-flex;\
+  align-items: center;\
+  justify-content: center;\
+\}\
+.tab-icon svg \{ width: 100%; height: 100%; display: block; \}\
+.po-day-pill \{\
+  display: inline-flex; align-items: center; gap: 8px;\
+  padding: 6px 12px;\
+  background: rgba(255,255,255,0.04);\
+  border: 1px solid var(--border);\
+  border-radius: 999px;\
+  color: var(--text-2);\
+  font-family: var(--font-mono);\
+  font-size: 11px; font-weight: 700;\
+  letter-spacing: 0.10em;\
+  text-transform: uppercase;\
+  cursor: pointer; margin-bottom: 10px;\
+  transition: background 0.18s, border-color 0.18s, color 0.18s;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-day-pill:hover \{\
+  background: rgba(255,255,255,0.07);\
+  border-color: var(--border-strong);\
+  color: var(--text-1);\
+\}\
+.po-day-date \{ color: var(--text-2); \}\
+.po-day-sep \{ color: var(--text-4); \}\
+.po-day-split \{ color: var(--good); font-weight: 800; \}\
+.po-day-split.is-rest \{ color: #7DD3FC; \}\
+\
+.po-header \{\
+  display: flex; align-items: center; justify-content: space-between;\
+  margin-bottom: 18px;\
+\}\
+.po-title \{\
+  font-size: 22px; font-weight: 700; letter-spacing: -0.015em;\
+  margin: 0;\
+\}\
+.po-icon-btn \{\
+  width: 38px; height: 38px;\
+  display: flex; align-items: center; justify-content: center;\
+  background: rgba(255,255,255,0.04);\
+  border: 1px solid var(--border);\
+  border-radius: 10px;\
+  color: var(--text-2);\
+  cursor: pointer;\
+  transition: background 0.18s, color 0.18s, border-color 0.18s;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-icon-btn:hover \{ background: rgba(255,255,255,0.08); color: var(--text-1); \}\
+\
+.card \{\
+  background: var(--bg-card);\
+  border: 1px solid var(--border);\
+  border-radius: 16px;\
+  padding: 20px;\
+  margin-bottom: 14px;\
+\}\
+\
+/* ----- Filters (Gym + Day segmented controls) ----- */\
+.po-filters \{ margin-bottom: 18px; \}\
+.po-seg-row \{\
+  display: flex; gap: 10px;\
+  margin-bottom: 8px; align-items: center;\
+\}\
+.po-seg-label \{\
+  font-size: 10px; font-weight: 700; letter-spacing: 0.14em;\
+  text-transform: uppercase; color: var(--text-3);\
+  min-width: 36px;\
+\}\
+.po-seg-control \{\
+  display: flex; flex: 1;\
+  background: rgba(255,255,255,0.04);\
+  border: 1px solid var(--border);\
+  border-radius: 12px; padding: 4px; gap: 3px;\
+\}\
+.po-seg-btn \{\
+  flex: 1; padding: 10px 8px; border: none; background: transparent;\
+  color: var(--text-3); border-radius: 8px;\
+  font-family: inherit; font-size: 12.5px;\
+  font-weight: 600;\
+  cursor: pointer; transition: background 0.15s, color 0.15s;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-seg-btn:hover \{ color: var(--text-2); background: rgba(255,255,255,0.04); \}\
+.po-seg-btn.active \{\
+  background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%);\
+  color: #0a0a0b;\
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 4px 12px rgba(0,0,0,0.35);\
+\}\
+\
+/* ----- Sub-section title ----- */\
+.po-sub-section \{ margin-top: 22px; \}\
+.po-sub-section:first-child \{ margin-top: 0; \}\
+.po-sub-title \{\
+  display: flex; align-items: center; gap: 8px;\
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;\
+  text-transform: uppercase; color: var(--text-3);\
+  margin-bottom: 10px;\
+\}\
+.po-sub-title::before \{\
+  content: ''; width: 24px; height: 1px; background: var(--border-strong);\
+\}\
+\
+/* ----- Exercise picker ----- */\
+.po-exercise-bar \{ display: flex; gap: 8px; align-items: center; \}\
+.po-ex-select \{\
+  flex: 1 1 0;\
+  min-width: 0;\
+  padding: 12px 14px;\
+  border: 1px solid var(--border);\
+  background: rgba(0,0,0,0.28);\
+  color: var(--text-1); border-radius: 12px;\
+  font-family: inherit; font-size: 14px;\
+  font-weight: 500;\
+  appearance: none; -webkit-appearance: none;\
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' stroke='%2387847B' stroke-width='1.5' fill='none' stroke-linecap='round'/></svg>");\
+  background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px;\
+  text-overflow: ellipsis; overflow: hidden;\
+\}\
+.po-ex-select:focus \{\
+  outline: none; border-color: rgba(255,255,255,0.40);\
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.06);\
+\}\
+.po-ex-select:disabled \{ opacity: 0.5; \}\
+.po-btn-icon \{\
+  width: 44px; height: 44px;\
+  display: flex;\
+  align-items: center; justify-content: center;\
+  border: 1px solid var(--border);\
+  background: rgba(255,255,255,0.04);\
+  color: var(--text-2); border-radius: 12px;\
+  font-size: 16px; cursor: pointer;\
+  transition: background 0.18s, border-color 0.18s, color 0.18s;\
+  flex-shrink: 0;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-btn-icon:hover \{ background: rgba(255,255,255,0.10); color: var(--text-1); \}\
+.po-btn-icon:disabled \{ opacity: 0.4; cursor: not-allowed; transform: none; \}\
+.po-no-ex \{\
+  background: rgba(255,255,255,0.025);\
+  border: 1px dashed var(--border);\
+  border-radius: 12px; padding: 16px;\
+  text-align: center;\
+  font-size: 13px; color: var(--text-3); margin-top: 10px;\
+\}\
+\
+/* ----- Bodyweight banner ----- */\
+.po-bw-banner \{\
+  background: rgba(255,255,255,0.04);\
+  border: 1px solid var(--border);\
+  color: var(--text-2);\
+  font-size: 11px; font-weight: 700; letter-spacing: 0.10em;\
+  text-transform: uppercase; text-align: center;\
+  padding: 8px; border-radius: 8px;\
+  margin-bottom: 12px; display: none;\
+\}\
+.po-bw-banner.show \{ display: block; \}\
+\
+/* ----- Last set summary ----- */\
+.po-last-set \{\
+  display: none;\
+  align-items: center; gap: 12px;\
+  padding: 11px 14px;\
+  background: rgba(255,255,255,0.025);\
+  border: 1px solid var(--border);\
+  border-radius: 10px;\
+  margin-bottom: 12px; font-size: 12px;\
+\}\
+.po-last-set.show \{ display: flex; \}\
+.po-last-label \{\
+  color: var(--text-3); font-weight: 700; letter-spacing: 0.10em;\
+  text-transform: uppercase; font-size: 10px;\
+\}\
+.po-last-value \{\
+  color: var(--text-1); font-weight: 700;\
+  font-variant-numeric: tabular-nums;\
+\}\
+.po-last-meta \{\
+  color: var(--text-3); font-size: 11px; margin-left: auto;\
+  font-family: var(--font-mono);\
+\}\
+\
+/* ----- Weight + Reps inputs ----- */\
+.po-log-grid \{\
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;\
+\}\
+.po-log-grid.po-bw-mode \{ grid-template-columns: 1fr; \}\
+.po-field \{ display: flex; flex-direction: column; gap: 8px; \}\
+.po-field > label \{\
+  font-size: 10.5px;\
+  color: var(--text-3); font-weight: 700;\
+  letter-spacing: 0.14em; text-transform: uppercase;\
+\}\
+.po-field input[type="number"], .po-field input[type="text"] \{\
+  padding: 14px 12px;\
+  border: 1px solid var(--border);\
+  background: rgba(0,0,0,0.28);\
+  color: var(--text-1);\
+  border-radius: 12px; font-family: inherit;\
+  font-size: 22px; font-weight: 700; text-align: center;\
+  font-variant-numeric: tabular-nums;\
+  -moz-appearance: textfield;\
+\}\
+.po-field input[type="number"]::-webkit-outer-spin-button,\
+.po-field input[type="number"]::-webkit-inner-spin-button \{\
+  -webkit-appearance: none; margin: 0;\
+\}\
+.po-field input:focus \{\
+  outline: none; border-color: rgba(255,255,255,0.40);\
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.06);\
+\}\
+.po-weight-row \{\
+  display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: stretch;\
+\}\
+.po-w-btn \{\
+  padding: 0 16px;\
+  border: 1px solid var(--border);\
+  background: rgba(255,255,255,0.04);\
+  color: var(--text-1);\
+  border-radius: 12px; font-family: inherit;\
+  font-size: 20px;\
+  font-weight: 700; cursor: pointer;\
+  min-width: 48px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-w-btn:hover \{ background: rgba(255,255,255,0.10); \}\
+.po-w-btn:active \{ transform: scale(0.94); \}\
+.po-reps-row \{\
+  display: grid;\
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));\
+  gap: 6px;\
+  width: 100%;\
+\}\
+.po-reps-pill \{\
+  padding: 12px 0;\
+  border: 1px solid var(--border);\
+  background: rgba(0,0,0,0.28); color: var(--text-2);\
+  border-radius: 8px; cursor: pointer;\
+  font-family: inherit; font-size: 13px; font-weight: 600;\
+  font-variant-numeric: tabular-nums;\
+  -webkit-tap-highlight-color: transparent;\
+  transition: background 0.15s, color 0.15s, border-color 0.15s;\
+\}\
+.po-reps-pill:hover \{ background: rgba(255,255,255,0.06); color: var(--text-1); \}\
+.po-reps-pill.active \{\
+  background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%);\
+  color: #0a0a0b; border-color: transparent;\
+  font-weight: 800;\
+\}\
+\
+/* ----- Primary button ----- */\
+.po-btn-primary \{\
+  width: 100%; padding: 14px;\
+  border: 1px solid rgba(255,255,255,0.85);\
+  background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%);\
+  color: #0a0a0b; border-radius: 12px;\
+  font-family: inherit; font-size: 14px; font-weight: 700;\
+  cursor: pointer;\
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 4px 14px rgba(0,0,0,0.40);\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-btn-primary:hover \{ transform: translateY(-1px); \}\
+.po-btn-primary:active \{ transform: translateY(0) scale(0.98); \}\
+.po-btn-primary:disabled \{ opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; \}\
+\
+.po-btn-secondary \{\
+  padding: 12px 18px;\
+  border: 1px solid var(--border);\
+  background: rgba(255,255,255,0.04);\
+  color: var(--text-1); border-radius: 12px;\
+  font-family: inherit; font-size: 13px;\
+  font-weight: 600;\
+  cursor: pointer;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-btn-secondary:hover \{ background: rgba(255,255,255,0.10); \}\
+\
+/* ----- Prescription card ----- */\
+.po-rx-card \{\
+  padding: 18px 20px; border-radius: 14px;\
+  background: rgba(255,255,255,0.025);\
+  border: 1px solid var(--border);\
+  position: relative;\
+\}\
+.po-rx-card.po-rx-up   \{ background: linear-gradient(180deg, rgba(110,231,183,0.08), rgba(255,255,255,0.025)); border-color: rgba(110,231,183,0.18); \}\
+.po-rx-card.po-rx-down \{ background: linear-gradient(180deg, rgba(255,138,138,0.08), rgba(255,255,255,0.025)); border-color: rgba(255,138,138,0.18); \}\
+.po-rx-label \{\
+  font-size: 10.5px; color: var(--text-3); font-weight: 700;\
+  letter-spacing: 0.10em; text-transform: uppercase; margin-bottom: 6px;\
+\}\
+.po-rx-headline \{\
+  font-size: 26px;\
+  font-weight: 700; letter-spacing: -0.01em;\
+  line-height: 1.2; margin-bottom: 10px;\
+\}\
+.po-accent \{ color: var(--text-1); \}\
+.po-rx-tag \{\
+  display: inline-block; padding: 4px 10px;\
+  border-radius: 999px;\
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;\
+  text-transform: uppercase;\
+  background: rgba(255,255,255,0.06); color: var(--text-2);\
+  margin-bottom: 10px;\
+\}\
+.po-rx-tag.up   \{ background: rgba(110,231,183,0.14); color: var(--good); \}\
+.po-rx-tag.down \{ background: rgba(255,138,138,0.14); color: var(--bad); \}\
+.po-rx-tag.hold \{ background: rgba(251,191,36,0.14); color: var(--warn); \}\
+.po-rx-reason \{\
+  margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2);\
+\}\
+.po-rx-empty \{\
+  font-size: 13px; color: var(--text-3);\
+  padding: 16px 0; text-align: center;\
+\}\
+\
+/* ----- Stats ----- */\
+.po-stats-row \{\
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;\
+\}\
+.po-stat-box \{\
+  padding: 14px 12px;\
+  background: rgba(255,255,255,0.025);\
+  border: 1px solid var(--border);\
+  border-radius: 12px; text-align: center;\
+\}\
+.po-stat-label \{\
+  font-size: 10px; font-weight: 700; letter-spacing: 0.10em;\
+  text-transform: uppercase; color: var(--text-3); margin-bottom: 6px;\
+\}\
+.po-stat-val \{\
+  font-size: 22px;\
+  font-weight: 700;\
+  font-variant-numeric: tabular-nums;\
+\}\
+.po-unit \{ font-size: 11px; color: var(--text-3); font-weight: 500; margin-left: 2px; \}\
+\
+/* ----- Sparkline ----- */\
+.po-spark-wrap \{ position: relative; \}\
+.po-spark-svg \{ width: 100%; height: 60px; display: block; \}\
+.po-spark-line \{ fill: none; stroke: var(--text-1); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; \}\
+.po-spark-fill \{ fill: url(#sparkGrad); \}\
+.po-spark-empty \{\
+  text-align: center;\
+  font-size: 11px; color: var(--text-3);\
+  padding: 18px 0;\
+\}\
+\
+/* ----- History ----- */\
+.po-empty \{\
+  padding: 14px 0; text-align: center;\
+  font-size: 12px; color: var(--text-3);\
+  font-style: italic;\
+\}\
+.po-hist-row \{\
+  display: grid; grid-template-columns: 60px 1fr auto; gap: 12px;\
+  padding: 10px 4px;\
+  align-items: center;\
+  border-bottom: 1px solid var(--border);\
+\}\
+.po-hist-row:last-child \{ border-bottom: none; \}\
+.po-hist-date \{ font-size: 11px; color: var(--text-3); font-family: var(--font-mono); \}\
+.po-hist-set \{ font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; \}\
+.po-hist-del \{\
+  background: transparent; border: none; color: var(--text-4);\
+  font-size: 16px;\
+  cursor: pointer; padding: 4px 8px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-hist-del:hover \{ color: var(--bad); \}\
+\
+/* ----- Modals ----- */\
+.po-modal-bg \{\
+  display: none;\
+  position: fixed; inset: 0;\
+  background: rgba(0,0,0,0.65); backdrop-filter: blur(6px);\
+  z-index: 100; align-items: center; justify-content: center;\
+  padding: 24px;\
+\}\
+.po-modal-bg.show \{ display: flex; \}\
+.po-modal \{\
+  width: 100%; max-width: 420px;\
+  background: var(--bg-card);\
+  border: 1px solid var(--border-strong);\
+  border-radius: 16px;\
+  padding: 22px; max-height: 88vh;\
+  overflow-y: auto;\
+\}\
+.po-modal h3 \{\
+  margin: 0 0 16px; font-size: 17px; font-weight: 700;\
+\}\
+.po-modal .po-field \{ margin-bottom: 12px; \}\
+.po-modal-seg \{\
+  display: flex; gap: 4px;\
+  background: rgba(255,255,255,0.04);\
+  border: 1px solid var(--border);\
+  border-radius: 10px; padding: 3px;\
+\}\
+.po-modal-seg button \{\
+  flex: 1; padding: 9px; border: none; background: transparent;\
+  color: var(--text-3); border-radius: 7px;\
+  font-family: inherit; font-size: 12px;\
+  font-weight: 600;\
+  cursor: pointer;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-modal-seg button.active \{\
+  background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%);\
+  color: #0a0a0b;\
+\}\
+.po-bw-toggle \{\
+  display: flex; align-items: center; gap: 8px;\
+  padding: 10px 0; font-size: 13px; color: var(--text-2);\
+  cursor: pointer;\
+\}\
+.po-modal-actions \{\
+  display: flex; gap: 8px; margin-top: 18px;\
+\}\
+.po-modal-actions button \{ flex: 1; \}\
+.po-delete-link \{\
+  display: block;\
+  text-align: center; margin-top: 12px;\
+  font-size: 12px; color: var(--bad); cursor: pointer;\
+  text-decoration: underline; padding: 6px;\
+\}\
+\
+/* ----- Settings panel rows ----- */\
+.po-set-section \{ margin-bottom: 22px; \}\
+.po-set-section h4 \{\
+  margin: 0 0 8px; font-size: 11px;\
+  font-weight: 800; letter-spacing: 0.14em;\
+  text-transform: uppercase; color: var(--text-3);\
+\}\
+.po-set-list \{ display: flex; flex-direction: column; gap: 6px; \}\
+.po-set-row \{\
+  display: flex; align-items: center; gap: 8px;\
+  padding: 8px 10px;\
+  background: rgba(255,255,255,0.025);\
+  border: 1px solid var(--border);\
+  border-radius: 8px;\
+\}\
+.po-set-row input \{\
+  flex: 1; min-width: 0;\
+  background: transparent; border: none; outline: none;\
+  color: var(--text-1); font-family: inherit; font-size: 13px;\
+  padding: 4px 0;\
+\}\
+.po-set-row .po-mini-btn \{\
+  background: transparent; border: none; color: var(--text-4);\
+  font-size: 14px; cursor: pointer; padding: 4px 8px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-set-row .po-mini-btn:hover \{ color: var(--bad); \}\
+.po-add-row-btn \{\
+  width: 100%; margin-top: 6px;\
+  padding: 10px; background: rgba(255,255,255,0.025);\
+  border: 1px dashed var(--border);\
+  color: var(--text-2);\
+  border-radius: 8px; cursor: pointer;\
+  font-family: inherit; font-size: 12px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-add-row-btn:hover \{ background: rgba(255,255,255,0.05); color: var(--text-1); \}\
+\
+/* Rotation editor list */\
+.rot-list \{ display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; \}\
+.rot-row \{\
+  display: grid;\
+  grid-template-columns: auto 1fr auto auto auto auto;\
+  gap: 6px; align-items: center;\
+  padding: 8px 10px;\
+  background: rgba(255,255,255,0.025);\
+  border: 1px solid var(--border);\
+  border-radius: 8px;\
+  transition: border-color 0.15s, background 0.15s;\
+\}\
+.rot-row.is-today \{\
+  background: linear-gradient(180deg, rgba(110,231,183,0.10), rgba(255,255,255,0.025));\
+  border-color: rgba(110,231,183,0.30);\
+\}\
+.rot-row-num \{\
+  font-size: 11px; color: var(--text-3);\
+  font-family: var(--font-mono); font-weight: 700;\
+  width: 18px; text-align: center;\
+\}\
+.rot-row input \{\
+  background: transparent; border: none; outline: none;\
+  color: var(--text-1); font-family: inherit; font-size: 13px;\
+  padding: 4px 0;\
+  min-width: 0;\
+\}\
+.rot-row .rot-mini \{\
+  background: transparent; border: none;\
+  color: var(--text-3); font-size: 14px;\
+  cursor: pointer; padding: 4px 8px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.rot-row .rot-mini:hover:not(:disabled) \{ color: var(--text-1); \}\
+.rot-row .rot-mini:disabled \{ opacity: 0.2; cursor: not-allowed; \}\
+.rot-row .rot-mini.del:hover \{ color: var(--bad); \}\
+\
+/* Anchor display block */\
+.po-anchor-block \{\
+  font-size: 12px; color: var(--text-2); line-height: 1.5;\
+  background: rgba(0,0,0,0.15); border: 1px solid var(--border);\
+  border-radius: 8px; padding: 10px 12px; margin-top: 10px;\
+\}\
+.po-anchor-block em \{ color: var(--good); font-style: normal; font-weight: 600; \}\
+\
+/* Cloud Sync block */\
+.sync-status \{ font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.4; \}\
+.sync-status em \{ color: var(--good); font-style: normal; \}\
+\
+/* Today's Workout detail */\
+.po-tw \{\
+  background: rgba(255,255,255,0.015);\
+  border: 1px solid var(--border); border-radius: 12px;\
+  padding: 14px;\
+\}\
+.po-tw-head \{\
+  display: flex; align-items: center; justify-content: space-between;\
+  border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 12px;\
+\}\
+.po-tw-eyebrow \{\
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em;\
+  color: var(--text-3); margin-bottom: 2px;\
+\}\
+.po-tw-summary \{ font-size: 13px; color: var(--text-2); font-weight: 500; \}\
+.po-tw-summary-num, .po-tw-summary-vol \{ color: var(--text-1); font-weight: 700; \}\
+.po-tw-summary-sep \{ color: var(--text-4); margin: 0 4px; \}\
+.po-tw-done-btn \{\
+  padding: 8px 14px; font-family: inherit; font-size: 12px; font-weight: 700;\
+  border-radius: 8px; border: 1px solid var(--border-strong);\
+  background: rgba(255,255,255,0.04); color: var(--text-1); cursor: pointer;\
+  transition: background 0.15s, transform 0.1s;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-tw-done-btn:hover \{ background: rgba(255,255,255,0.09); \}\
+.po-tw-done-btn:active \{ transform: scale(0.97); \}\
+.po-tw-done-btn.is-done \{\
+  background: rgba(110,231,183,0.12); border-color: rgba(110,231,183,0.30); color: var(--good);\
+\}\
+.po-tw-list \{ list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; \}\
+.po-tw-item \{\
+  display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;\
+  padding: 6px 4px; font-size: 13.5px; border-bottom: 1px dashed var(--border);\
+\}\
+.po-tw-item:last-child \{ border-bottom: none; \}\
+.po-tw-exname \{ font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}\
+.po-tw-sets \{ font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-2); \}\
+.po-tw-del \{\
+  background: transparent; border: none; color: var(--text-4); font-size: 14px;\
+  cursor: pointer; padding: 2px 6px; -webkit-tap-highlight-color: transparent;\
+\}\
+.po-tw-del:hover \{ color: var(--bad); \}\
+.po-tw-empty \{ text-align: center; font-size: 12.5px; color: var(--text-3); padding: 14px 0; font-style: italic; \}\
+\
+/* Past Completed Workouts Toggle + Body */\
+.po-tw-past-toggle \{\
+  width: 100%; display: flex; align-items: center; justify-content: space-between;\
+  background: transparent; border: none; font-family: inherit; font-size: 11px;\
+  font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase;\
+  color: var(--text-3); cursor: pointer; padding: 12px 4px 4px; margin-top: 6px;\
+  -webkit-tap-highlight-color: transparent;\
+\}\
+.po-tw-past-toggle:hover \{ color: var(--text-2); \}\
+.po-tw-past-count \{ font-family: var(--font-mono); background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px; font-size: 10px; margin-left: 2px; \}\
+.po-tw-past-arrow \{ font-size: 12px; transition: transform 0.2s; \}\
+.po-tw-past-toggle[aria-expanded="true"] .po-tw-past-arrow \{ transform: rotate(180deg); \}\
+.po-tw-past-body \{ margin-top: 10px; display: flex; flex-direction: column; gap: 8px; \}\
+.po-past-card \{\
+  background: rgba(0,0,0,0.12); border: 1px solid var(--border); border-radius: 10px; padding: 12px;\
+\}\
+.po-past-head \{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; \}\
+.po-past-date \{ font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-3); \}\
+.po-past-summary \{ font-size: 11px; font-weight: 600; color: var(--text-2); \}\
+.po-past-del \{ background: transparent; border: none; color: var(--text-4); font-size: 13px; cursor: pointer; padding: 2px 4px; \}\
+.po-past-del:hover \{ color: var(--bad); \}\
+.po-past-line \{ font-size: 12.5px; color: var(--text-2); margin: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}\
+.po-past-line em \{ font-style: normal; font-weight: 700; color: var(--text-1); font-family: var(--font-mono); \}\
+\
+/* ---------- WEIGHT MODULE STYLING ---------- */\
+.wt-section \{ margin-bottom: 24px; \}\
+.wt-divider \{\
+  display: flex; align-items: center; gap: 10px;\
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.16em;\
+  color: var(--text-3); margin-bottom: 12px;\
+\}\
+.wt-divider::after \{ content: ''; flex: 1; height: 1px; background: var(--border); \}\
+.wt-card \{\
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;\
+\}\
+.wt-row \{ display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; \}\
+.wt-num \{ font-size: 38px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1; \}\
+.wt-unit \{ font-size: 14px; font-weight: 700; color: var(--text-3); transform: translateY(-2px); \}\
+.wt-delta \{ font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 14px; font-variant-numeric: tabular-nums; \}\
+.wt-streak \{\
+  display: inline-flex; align-items: center; gap: 4px;\
+  background: rgba(251,146,60,0.09); border: 1px solid rgba(251,146,60,0.16);\
+  padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;\
+  color: #ffaa66; margin-bottom: 14px;\
+\}\
+.wt-empty \{ font-size: 13px; color: var(--text-3); padding: 12px 0 4px; text-align: center; font-style: italic; \}\
+.wt-chart-wrap \{ position: relative; margin-bottom: 10px; margin-top: 4px; \}\
+.wt-chart-yaxis \{\
+  position: absolute; right: 0; top: 0; bottom: 0;\
+  display: flex; flex-direction: column; justify-content: space-between;\
+  font-family: var(--font-mono); font-size: 9px; font-weight: 600;\
+  color: var(--text-4); pointer-events: none; text-align: right; padding: 4px 0;\
+\}\
+.wt-chart \{ width: 100%; height: 110px; display: block; background: rgba(0,0,0,0.12); border-radius: 8px; \}\
+.wt-grid \{ stroke: rgba(255,255,255,0.025); stroke-width: 1; \}\
+.wt-line-raw \{ fill: none; stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 2 2; \}\
+.wt-line-avg \{ fill: none; stroke: var(--good); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; \}\
+.wt-dot \{ fill: var(--good); stroke: var(--bg-card); stroke-width: 1.5; \}\
+.wt-meta \{ font-family: var(--font-mono); font-size: 10px; color: var(--text-3); text-align: right; margin-top: 6px; font-weight: 600; \}\
+.wt-legend \{ display: flex; gap: 12px; margin-top: 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--text-3); \}\
+.wt-legend-item \{ display: flex; align-items: center; gap: 4px; \}\
+.wt-legend-dot \{ width: 6px; height: 6px; border-radius: 999px; background: var(--text-3); \}\
+.wt-legend-dot.wt-legend-dot-avg \{ background: var(--good); \}\
+\
+/* Body Comp Block inside weight module */\
+.wt-comp \{\
+  border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px;\
+\}\
+.wt-comp-h \{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; \}\
+.wt-comp-label \{ font-size: 10px; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); \}\
+.wt-comp-window \{ font-family: var(--font-mono); font-size: 10px; color: var(--text-4); font-weight: 600; \}\
+.wt-comp-headline \{ font-size: 15px; font-weight: 700; color: var(--text-1); margin-bottom: 10px; \}\
+.wt-comp-bars \{ display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; \}\
+.wt-comp-bar-row \{ display: grid; grid-template-columns: 50px 1fr 45px; gap: 8px; align-items: center; font-size: 11.5px; \}\
+.wt-comp-bar-lbl \{ color: var(--text-2); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.04em; \}\
+.wt-comp-bar-track \{ height: 6px; background: rgba(255,255,255,0.04); border-radius: 999px; overflow: hidden; position: relative; \}\
+.wt-comp-bar-fill \{ height: 100%; border-radius: 999px; background: var(--text-3); width: 0; transition: width 0.3s ease; \}\
+.wt-comp-bar-fill.muscle \{ background: var(--good); \}\
+.wt-comp-bar-fill.fat \{ background: #60a5fa; \}\
+.wt-comp-bar-val \{ font-family: var(--font-mono); font-weight: 700; color: var(--text-1); text-align: right; \}\
+.wt-comp-foot \{ font-size: 11.5px; line-height: 1.4; color: var(--text-3); \}\
+\
+/* Locked state overlay for logged weight */\
+.wt-locked \{ display: flex; align-items: center; justify-content: space-between; padding: 4px 0; \}\
+.wt-locked-info \{ display: flex; align-items: center; gap: 10px; \}\
+.wt-locked-check \{ width: 20px; height: 20px; background: rgba(110,231,183,0.12); border: 1px solid rgba(110,231,183,0.25); color: var(--good); border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; \}\
+.wt-locked-label \{ font-size: 9.5px; font-weight: 800; letter-spacing: 0.10em; color: var(--text-3); margin-bottom: 1px; \}\
+.wt-locked-value \{ font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; \}\
+.wt-edit-btn \{ background: transparent; border: 1px solid var(--border-strong); font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; color: var(--text-2); cursor: pointer; \}\
+.wt-edit-btn:hover \{ color: var(--text-1); background: rgba(255,255,255,0.03); \}\
+\
+/* Input architecture */\
+.wt-input-row \{ width: 100%; \}\
+.wt-input-top \{ display: flex; gap: 8px; align-items: center; width: 100%; \}\
+.wt-input \{\
+  flex: 1; padding: 12px 14px; border: 1px solid var(--border); background: rgba(0,0,0,0.24);\
+  color: var(--text-1); border-radius: 12px; font-family: inherit; font-size: 15px; font-weight: 600;\
+  -moz-appearance: textfield; text-align: left;\
+\}\
+.wt-input::-webkit-outer-spin-button, .wt-input::-webkit-inner-spin-button \{ -webkit-appearance: none; margin: 0; \}\
+.wt-input:focus \{ outline: none; border-color: rgba(255,255,255,0.35); box-shadow: 0 0 0 3px rgba(255,255,255,0.04); \}\
+.wt-unit-static \{ font-size: 13px; font-weight: 700; color: var(--text-3); margin-right: 4px; text-transform: uppercase; \}\
+.wt-save-btn \{ padding: 12px 18px; font-family: inherit; font-size: 13px; font-weight: 700; border-radius: 12px; border: 1px solid rgba(255,255,255,0.85); background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%); color: #0a0a0b; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.2); \}\
+.wt-save-btn:active \{ transform: scale(0.97); \}\
+\
+/* Progress photos row button */\
+.wt-progress-link \{\
+  width: 100%; display: flex; align-items: center; justify-content: space-between;\
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;\
+  padding: 14px 16px; margin-top: 10px; cursor: pointer; font-family: inherit;\
+  text-align: left; -webkit-tap-highlight-color: transparent; transition: background 0.15s, border-color 0.15s;\
+\}\
+.wt-progress-link:hover \{ background: #151518; border-color: var(--border-strong); \}\
+.wt-progress-label \{ font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; color: var(--text-2); margin-bottom: 2px; \}\
+.wt-progress-count \{ font-size: 12.5px; font-weight: 500; color: var(--text-3); \}\
+.wt-progress-arrow \{ font-size: 14px; color: var(--text-3); font-weight: 700; transition: transform 0.2s; \}\
+.wt-progress-link:hover .wt-progress-arrow \{ color: var(--text-1); transform: translateX(2px); \}\
+\
+/* Progress Overlay fullscreen layout */\
+.wt-overlay \{\
+  position: fixed; inset: 0; background: var(--bg); z-index: 200;\
+  display: flex; flex-direction: column; opacity: 0; pointer-events: none;\
+  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1); padding-bottom: env(safe-area-inset-bottom);\
+\}\
+.wt-overlay.is-open \{ opacity: 1; pointer-events: auto; \}\
+.wt-overlay-inner \{\
+  flex: 1; display: flex; flex-direction: column; width: 100%; max-width: min(680px, 100vw); margin: 0 auto;\
+  padding: calc(16px + env(safe-area-inset-top)) 16px 20px; min-height: 0;\
+\}\
+.wt-overlay-h \{ display: flex; align-items: center; gap: 14px; margin-bottom: 16px; \}\
+.wt-back \{\
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border); width: 36px; height: 36px;\
+  border-radius: 10px; color: var(--text-2); display: flex; align-items: center; justify-content: center; cursor: pointer;\
+\}\
+.wt-back:hover \{ color: var(--text-1); background: rgba(255,255,255,0.08); \}\
+.wt-overlay-title \{ font-size: 18px; font-weight: 700; letter-spacing: -0.01em; \}\
+.wt-overlay-actions \{ display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 16px; \}\
+.wt-overlay-action \{ padding: 12px; font-family: inherit; font-size: 13.5px; font-weight: 700; border-radius: 11px; cursor: pointer; text-align: center; \}\
+.wt-overlay-primary \{ border: 1px solid rgba(255,255,255,0.85); background: linear-gradient(180deg, #ffffff 0%, #e8e5dd 100%); color: #0a0a0b; \}\
+.wt-overlay-secondary \{ border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text-1); \}\
+.wt-overlay-secondary:hover \{ background: rgba(255,255,255,0.08); \}\
+\
+.wt-photo-grid \{\
+  flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; auto-rows: min-content;\
+  overflow-y: auto; background: rgba(0,0,0,0.15); border-radius: 14px; border: 1px solid var(--border); padding: 6px; min-height: 0;\
+\}\
+@media (max-width: 440px) \{ .wt-photo-grid \{ grid-template-columns: repeat(2, 1fr); \} \}\
+.wt-photo-empty \{ grid-column: 1 / -1; padding: 40px 16px; text-align: center; font-size: 13px; color: var(--text-3); font-style: italic; \}\
+.wt-pbox \{\
+  aspect-ratio: 3 / 4; background: #161619; border-radius: 8px; overflow: hidden; position: relative;\
+  border: 1px solid rgba(255,255,255,0.02); cursor: pointer; -webkit-tap-highlight-color: transparent;\
+\}\
+.wt-pbox img \{ width: 100%; height: 100%; object-fit: cover; display: block; \}\
+.wt-pbox-lbl \{\
+  position: absolute; left: 0; right: 0; bottom: 0;\
+  background: linear-gradient(0deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 65%, rgba(0,0,0,0) 100%);\
+  padding: 10px 6px 6px; font-family: var(--font-mono); text-align: center; line-height: 1.2;\
+\}\
+.wt-pbox-date \{ font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.85); display: block; \}\
+.wt-pbox-wt \{ font-size: 9px; font-weight: 600; color: var(--good); display: block; margin-top: 1px; \}\
+\
+/* In-App Camera stage */\
+.wt-cam \{ position: fixed; inset: 0; background: #000; z-index: 300; display: none; flex-direction: column; \}\
+.wt-cam.is-open \{ display: flex; \}\
+.wt-cam-stage \{ flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; \}\
+.wt-cam-video \{ width: 100%; height: 100%; object-fit: cover; \}\
+.wt-cam-actions \{ height: 110px; background: #000; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; box-sizing: border-box; \}\
+.wt-cam-btn \{ background: transparent; border: none; font-family: inherit; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; padding: 10px; \}\
+.wt-cam-shutter \{ width: 66px; height: 66px; border-radius: 999px; background: #fff; border: 5px solid #222; cursor: pointer; outline: none; \}\
+.wt-cam-shutter:active \{ background: #ccc; \}\
+\
+/* Img Viewer fullscreen architecture */\
+.wt-viewer \{ position: fixed; inset: 0; background: rgba(5,5,6,0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); z-index: 400; display: none; flex-direction: column; \}\
+.wt-viewer.is-open \{ display: flex; \}\
+.wt-viewer-single, .wt-viewer-compare-view \{\
+  flex: 1; display: flex; flex-direction: column; width: 100%; max-width: min(520px, 100vw); margin: 0 auto;\
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); min-height: 0; box-sizing: border-box;\
+\}\
+.wt-viewer-stage \{ flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; background: rgba(0,0,0,0.2); border-radius: 12px; overflow: hidden; \}\
+.wt-viewer-meta \{ padding: 14px 4px 12px; text-align: center; \}\
+.wt-viewer-date \{ font-family: var(--font-mono); font-size: 11px; color: var(--good); letter-spacing: 0.18em; font-weight: 600; margin-bottom: 4px; \}\
+.wt-viewer-weight \{ color: var(--text-1); font-size: 20px; font-weight: 600; \}\
+.wt-viewer-actions \{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; \}\
+.wt-viewer-btn \{ background: transparent; border: 1px solid var(--border); font-family: inherit; font-size: 14px; font-weight: 500; padding: 12px; cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; \}\
+.wt-viewer-close \{ color: var(--text-1); \}\
+.wt-viewer-delete \{ color: var(--bad); border-color: rgba(248,113,113,0.3); \}\
+.wt-viewer-delete.is-confirm \{ background: rgba(248,113,113,0.10); \}\
+.wt-viewer-compare \{ color: var(--good); border-color: rgba(110,231,183,0.30); \}\
+.wt-viewer-back \{ color: var(--good); border-color: rgba(110,231,183,0.30); \}\
+\
+/* Mode toggle: hide the inactive mode */\
+.wt-viewer .wt-viewer-single, .wt-viewer .wt-viewer-compare-view \{ display: none; flex-direction: column; flex: 1; min-height: 0; \}\
+.wt-viewer[data-mode="single"] .wt-viewer-single \{ display: flex; \}\
+.wt-viewer[data-mode="compare"] .wt-viewer-compare-view \{ display: flex; \}\
+\
+/* Compare-mode side-by-side layout */\
+.wt-compare-stage \{ flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-height: 0; align-items: stretch; \}\
+.wt-compare-side \{ display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; min-width: 0; background: transparent; border: none; padding: 0; cursor: default; font-family: inherit; \}\
+.wt-compare-side img \{ max-width: 100%; max-height: calc(100% - 28px); object-fit: contain; border-radius: 6px; \}\
+.wt-compare-meta-line \{ margin-top: 6px; font-size: 12px; color: var(--text-3); text-align: center; font-variant-numeric: tabular-nums; \}\
+.wt-compare-other \{ cursor: pointer; -webkit-tap-highlight-color: transparent; \}\
+.wt-compare-other:hover img \{ outline: 1px solid rgba(110,231,183,0.30); \}\
+.wt-compare-headline \{ text-align: center; padding: 14px 8px 12px; font-size: 14px; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; \}\
+.wt-compare-headline.up \{ color: var(--warn); \}\
+.wt-compare-headline.down \{ color: var(--good); \}\
+.wt-compare-headline.flat \{ color: var(--text-2); \}\
+\
+@media (max-width: 480px) \{\
+  .wt-compare-stage \{ gap: 4px; \}\
+  .wt-compare-meta-line \{ font-size: 11px; \}\
+\}\
+.hidden \{ display: none !important; \}\
+</style>\
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\
+</head>\
+<body>\
+<div class="po-shell">\
+<button class="po-day-pill" type="button" id="dayPill" title="Tap to switch the day filter to today's split">\
+  <span class="po-day-date" id="dayPillDate">\'97</span>\
+  <span class="po-day-sep">\'b7</span>\
+  <span class="po-day-split" id="dayPillSplit">\'97</span>\
+</button>\
+\
+<div class="wt-section">\
+  <div class="wt-divider"><span>WEIGHT</span></div>\
+  <div class="wt-card">\
+    <div class="wt-row">\
+      <span class="wt-num" id="wtNum">\'97</span>\
+      <span class="wt-unit" id="wtUnit">kg</span>\
+    </div>\
+    <div class="wt-delta hidden" id="wtDelta"></div>\
+    <div class="wt-streak hidden" id="wtStreak">\uc0\u55357 \u56613 <span id="wtStreakNum">0 day streak</span></div>\
+    <div class="wt-empty" id="wtEmpty">Log your first weight to start tracking.</div>\
+    <div class="wt-chart-wrap hidden" id="wtChartWrap">\
+      <div class="wt-chart-yaxis">\
+        <span id="wtYAxisMax">\'97</span>\
+        <span id="wtYAxisMin">\'97</span>\
+      </div>\
+      <svg class="wt-chart" viewBox="0 0 320 130" preserveAspectRatio="none">\
+        <defs>\
+          <linearGradient id="wtFill" x1="0" y1="0" x2="0" y2="1">\
+            <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.25"/>\
+            <stop offset="100%" stop-color="#6ee7b7" stop-opacity="0"/>\
+          </linearGradient>\
+          <filter id="wtGlow"><feGaussianBlur stdDeviation="1.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>\
+        </defs>\
+        <line class="wt-grid" x1="0" y1="20" x2="320" y2="20"></line>\
+        <line class="wt-grid" x1="0" y1="65" x2="320" y2="65"></line>\
+        <line class="wt-grid" x1="0" y1="110" x2="320" y2="110"></line>\
+        <g id="wtChartContent"></g>\
+      </svg>\
+      <div class="wt-meta" id="wtMeta">0 entries</div>\
+    </div>\
+    <div class="wt-legend hidden" id="wtLegend">\
+      <span class="wt-legend-item"><span class="wt-legend-dot"></span>DAILY</span>\
+      <span class="wt-legend-item"><span class="wt-legend-dot wt-legend-dot-avg"></span>7-DAY AVG</span>\
+    </div>\
+    \
+    <div class="wt-comp hidden" id="wtComp">\
+      <div class="wt-comp-h">\
+        <span class="wt-comp-label">Composition estimate</span>\
+        <span class="wt-comp-window" id="wtCompWindow">last 30d</span>\
+      </div>\
+      <div class="wt-comp-headline" id="wtCompHeadline">\'97</div>\
+      <div class="wt-comp-bars" id="wtCompBars"></div>\
+      <div class="wt-comp-foot" id="wtCompFoot">\'97</div>\
+    </div>\
+    \
+    <div class="wt-locked hidden" id="wtLocked">\
+      <div class="wt-locked-info">\
+        <span class="wt-locked-check">\uc0\u10003 </span>\
+        <div>\
+          <div class="wt-locked-label">LOGGED TODAY</div>\
+          <div class="wt-locked-value" id="wtLockedValue">\'97 kg</div>\
+        </div>\
+      </div>\
+      <button class="wt-edit-btn" id="wtEditBtn">Edit</button>\
+    </div>\
+    <div class="wt-input-row" id="wtInputRow">\
+      <div class="wt-input-top">\
+        <input type="number" step="0.1" class="wt-input" id="wtInput" placeholder="Enter weight" inputmode="decimal" aria-label="Today's weight">\
+        <span class="wt-unit-static" id="wtUnitStatic">kg</span>\
+        <button class="wt-save-btn" id="wtSaveBtn">Save</button>\
+      </div>\
+    </div>\
+  </div>\
+  <button class="wt-progress-link" id="wtProgressLink" type="button" aria-label="Open progress photos">\
+    <div>\
+      <div class="wt-progress-label">PROGRESS PHOTOS</div>\
+      <div class="wt-progress-count" id="wtProgressCount">0 photos</div>\
+    </div>\
+    <span class="wt-progress-arrow">\uc0\u8594 </span>\
+  </button>\
+</div>\
+\
+<div class="wt-overlay" id="wtOverlay" aria-hidden="true">\
+  <div class="wt-overlay-inner">\
+    <div class="wt-overlay-h">\
+      <button class="wt-back" id="wtBack" aria-label="Back">\
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>\
+      </button>\
+      <div class="wt-overlay-title">Progress</div>\
+    </div>\
+    <div class="wt-overlay-actions">\
+      <button class="wt-overlay-action wt-overlay-primary" id="wtTakePhotoBtn">Take Photo</button>\
+      <button class="wt-overlay-action wt-overlay-secondary" id="wtFromLibraryBtn">From Library</button>\
+    </div>\
+    <input type="file" id="wtFileCamera" accept="image/*" capture="environment" style="display:none">\
+    <input type="file" id="wtFileLibrary" accept="image/*" style="display:none">\
+    <div class="wt-photo-grid" id="wtPhotoGrid">\
+      <div class="wt-photo-empty">No photos yet \'b7 tap Take Photo to start</div>\
+    </div>\
+  </div>\
+</div>\
+\
+<div class="wt-cam" id="wtCam" aria-hidden="true">\
+  <div class="wt-cam-stage">\
+    <video class="wt-cam-video" id="wtCamVideo" autoplay playsinline muted></video>\
+    <canvas id="wtCamCanvas" style="display:none"></canvas>\
+  </div>\
+  <div class="wt-cam-actions">\
+    <button class="wt-cam-btn" id="wtCamCancel">Cancel</button>\
+    <button class="wt-cam-shutter" id="wtCamShutter" aria-label="Capture"></button>\
+    <button class="wt-cam-btn" id="wtCamFlip" aria-label="Flip camera">\
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>\
+    </button>\
+  </div>\
+</div>\
+\
+<div class="wt-viewer" id="wtViewer" data-mode="single" aria-hidden="true">\
+  <div class="wt-viewer-single">\
+    <div class="wt-viewer-stage">\
+      <img id="wtViewerImg" alt="" style="max-width:100%; max-height:100%; object-fit:contain;">\
+    </div>\
+    <div class="wt-viewer-meta">\
+      <div class="wt-viewer-date" id="wtViewerDate">\'97</div>\
+      <div class="wt-viewer-weight" id="wtViewerWeight">\'97</div>\
+    </div>\
+    <div class="wt-viewer-actions">\
+      <button class="wt-viewer-btn wt-viewer-compare" id="wtViewerCompare">Compare</button>\
+      <button class="wt-viewer-btn wt-viewer-close" id="wtViewerClose">Close</button>\
+      <button class="wt-viewer-btn wt-viewer-delete" id="wtViewerDelete">Delete</button>\
+    </div>\
+  </div>\
+  <div class="wt-viewer-compare-view">\
+    <div class="wt-compare-stage">\
+      <div class="wt-compare-side" id="wtCmpSideA">\
+        <img id="wtCmpImgA" alt="">\
+        <div class="wt-compare-meta-line" id="wtCmpMetaA">\'97</div>\
+      </div>\
+      <button type="button" class="wt-compare-side wt-compare-other" id="wtCmpSideB" title="Tap to compare to a different photo" aria-label="Compare to a different photo">\
+        <img id="wtCmpImgB" alt="">\
+        <div class="wt-compare-meta-line" id="wtCmpMetaB">\'97</div>\
+      </button>\
+    </div>\
+    <div class="wt-compare-headline" id="wtCompareHeadline">\'97</div>\
+    <div class="wt-viewer-actions">\
+      <button class="wt-viewer-btn wt-viewer-back" id="wtCompareBack">&larr; Back</button>\
+      <button class="wt-viewer-btn wt-viewer-close" id="wtCompareClose">Close</button>\
+      <button class="wt-viewer-btn wt-viewer-delete" id="wtCompareDelete">Delete</button>\
+    </div>\
+  </div>\
+</div>\
+\
+<div class="po-header">\
+  <h1 class="po-title" id="appTitle">Tom Lifts Tracker</h1>\
+  <button class="po-icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">\
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>\
+  </button>\
+</div>\
+\
+<div class="card">\
+  <div class="po-filters">\
+    <div class="po-seg-row">\
+      <span class="po-seg-label">Gym</span>\
+      <div class="po-seg-control" id="gymSeg"></div>\
+    </div>\
+    <div class="po-seg-row">\
+      <span class="po-seg-label">Day</span>\
+      <div class="po-seg-control" id="daySeg"></div>\
+    </div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Exercise</div>\
+    <div class="po-exercise-bar">\
+      <select class="po-ex-select" id="exSelect"></select>\
+      <button class="po-btn-icon" id="addExBtn" title="Add exercise" aria-label="Add">\
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>\
+      </button>\
+      <button class="po-btn-icon" id="editExBtn" title="Edit / delete" aria-label="Edit">\
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>\
+      </button>\
+    </div>\
+    <div class="po-no-ex" id="noExMsg" style="display:none">No exercises here yet. Tap <strong>+</strong> to add one.</div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Log today's top set</div>\
+    <div class="po-bw-banner" id="bwBanner">Bodyweight \'97 log reps only</div>\
+    <div class="po-last-set" id="lastSet">\
+      <span class="po-last-label">Last time</span>\
+      <span class="po-last-value" id="lastSetValue"></span>\
+      <span class="po-last-meta" id="lastSetMeta"></span>\
+    </div>\
+    <div class="po-log-grid" id="logGrid">\
+      <div class="po-field" id="weightField">\
+        <label id="weightLabel">Weight (kg)</label>\
+        <div class="po-weight-row">\
+          <button class="po-w-btn" id="weightDownBtn" type="button">&minus;</button>\
+          <input type="number" id="weightInput" step="0.5" inputmode="decimal" placeholder="0">\
+          <button class="po-w-btn" id="weightUpBtn" type="button">+</button>\
+        </div>\
+      </div>\
+      <div class="po-field">\
+        <label>Reps</label>\
+        <div class="po-reps-row" id="repsRow" data-value="8">\
+          <button type="button" class="po-reps-pill" data-v="4">4</button>\
+          <button type="button" class="po-reps-pill" data-v="5">5</button>\
+          <button type="button" class="po-reps-pill" data-v="6">6</button>\
+          <button type="button" class="po-reps-pill" data-v="7">7</button>\
+          <button type="button" class="po-reps-pill active" data-v="8">8</button>\
+          <button type="button" class="po-reps-pill" data-v="9">9</button>\
+          <button type="button" class="po-reps-pill" data-v="10">10</button>\
+          <button type="button" class="po-reps-pill" data-v="11">11</button>\
+          <button type="button" class="po-reps-pill" data-v="12">12</button>\
+        </div>\
+      </div>\
+    </div>\
+    <button class="po-btn-primary" id="logBtn">Log set</button>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Next session</div>\
+    <div id="rxWrap"></div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Stats</div>\
+    <div class="po-stats-row">\
+      <div class="po-stat-box">\
+        <div class="po-stat-label" id="oneRmLabel">Est. 1RM</div>\
+        <div class="po-stat-val" id="oneRm">\'97<span class="po-unit" id="oneRmUnit">kg</span></div>\
+      </div>\
+      <div class="po-stat-box">\
+        <div class="po-stat-label">Best set</div>\
+        <div class="po-stat-val" id="bestSet">\'97</div>\
+      </div>\
+      <div class="po-stat-box">\
+        <div class="po-stat-label">Sessions</div>\
+        <div class="po-stat-val" id="sessionCount">\'97</div>\
+      </div>\
+    </div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Trend (last 10 sessions)</div>\
+    <div class="po-spark-wrap">\
+      <svg class="po-spark-svg" id="sparkline" viewBox="0 0 300 60" preserveAspectRatio="none">\
+        <defs>\
+          <linearGradient id="sparkGrad" x1="0" x2="0" y1="0" y2="1">\
+            <stop offset="0%" stop-color="rgba(255,255,255,0.18)"/>\
+            <stop offset="100%" stop-color="rgba(255,255,255,0)"/>\
+          </linearGradient>\
+        </defs>\
+      </svg>\
+      <div class="po-spark-empty" id="sparkEmpty">Need 2+ sessions for trend</div>\
+    </div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">History</div>\
+    <div id="historyCard">\
+      <div class="po-empty">No logs yet.</div>\
+    </div>\
+  </div>\
+\
+  <div class="po-sub-section">\
+    <div class="po-sub-title">Today's workout</div>\
+    <div class="po-tw" id="poTw">\
+      <div class="po-tw-head">\
+        <div>\
+          <div class="po-tw-eyebrow" id="poTwDateLabel">TODAY</div>\
+          <div class="po-tw-summary">\
+            <span class="po-tw-summary-num" id="poTwSetCount">0</span>\
+            <span class="po-tw-summary-label">sets</span>\
+            <span class="po-tw-summary-sep">\'b7</span>\
+            <span class="po-tw-summary-vol" id="poTwTotalVol">0 kg lifted</span>\
+          </div>\
+        </div>\
+        <button class="po-tw-done-btn" id="poTwDoneBtn" type="button">Mark workout done</button>\
+      </div>\
+      <ul class="po-tw-list" id="poTwList"></ul>\
+      <div class="po-tw-empty" id="poTwEmpty">No sets logged today \'97 log one above and it'll appear here.</div>\
+    </div>\
+    \
+    <button type="button" class="po-tw-past-toggle" id="poTwPastToggle" aria-expanded="false">\
+      <span>Past workouts <span class="po-tw-past-count" id="poTwPastCount">0</span></span>\
+      <span class="po-tw-past-arrow" id="poTwPastArrow">\uc0\u9662 </span>\
+    </button>\
+    <div class="po-tw-past-body" id="poTwPastBody" style="display:none"></div>\
+  </div>\
+</div>\
+</div>\
+\
+<div class="po-modal-bg" id="exModalBg">\
+<div class="po-modal">\
+  <h3 id="exModalTitle">Add exercise</h3>\
+  <div class="po-field">\
+    <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Name</label>\
+    <input type="text" id="exName" placeholder="e.g. Incline DB press">\
+  </div>\
+  <div class="po-field">\
+    <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Gym</label>\
+    <div class="po-modal-seg" id="exGymSeg"></div>\
+  </div>\
+  <div class="po-field">\
+    <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Day</label>\
+    <div class="po-modal-seg" id="exDaySeg"></div>\
+  </div>\
+  <label class="po-bw-toggle">\
+    <input type="checkbox" id="exBw"> Bodyweight (track reps only, no weight)\
+  </label>\
+  <div class="po-field" id="exStartWeightField">\
+    <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Starting weight</label>\
+    <input type="number" id="exStartWeight" step="0.5" placeholder="0">\
+  </div>\
+  <div class="po-log-grid" style="margin-bottom:0">\
+    <div class="po-field">\
+      <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Target Rep Min</label>\
+      <input type="number" id="exRepMin" placeholder="6">\
+    </div>\
+    <div class="po-field">\
+      <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Target Rep Max</label>\
+      <input type="number" id="exRepMax" placeholder="10">\
+    </div>\
+  </div>\
+  <div class="po-field" id="exStepField" style="margin-top:12px">\
+    <label style="font-size:11px;color:var(--text-3);font-weight:700;letter-spacing:0.04em;text-transform:uppercase">Progression step weight</label>\
+    <input type="number" id="exStep" step="0.25" placeholder="2.5">\
+  </div>\
+  <div class="po-modal-actions">\
+    <button class="po-btn-secondary" id="exModalCancel">Cancel</button>\
+    <button class="po-btn-primary" id="exModalSave">Save</button>\
+  </div>\
+  <span class="po-delete-link" id="exModalDelete" style="display:none">Delete exercise entirely</span>\
+</div>\
+</div>\
+\
+<div class="po-modal-bg" id="settingsModalBg">\
+<div class="po-modal" style="max-width:460px">\
+  <h3>Tracker Settings</h3>\
+  \
+  <div class="po-set-section">\
+    <h4>App Settings</h4>\
+    <div class="po-field">\
+      <label style="font-size:10px;color:var(--text-3)">App Title</label>\
+      <input type="text" id="setAppTitle" style="padding:10px;font-size:14px;text-align:left;background:rgba(0,0,0,0.15)">\
+    </div>\
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">\
+      <div class="po-field">\
+        <label style="font-size:10px;color:var(--text-3)">Weight Unit</label>\
+        <div class="po-modal-seg" id="setUnitSeg">\
+          <button type="button" data-v="kg">KG</button>\
+          <button type="button" data-v="lb">LB</button>\
+        </div>\
+      </div>\
+      <div class="po-field">\
+        <label style="font-size:10px;color:var(--text-3)">Top Set Trigger Reps</label>\
+        <input type="number" id="setUpgradeReps" style="padding:8px;font-size:14px;background:rgba(0,0,0,0.15)">\
+      </div>\
+    </div>\
+  </div>\
+\
+  <div class="po-set-section">\
+    <h4>Gym Catalog</h4>\
+    <div class="po-set-list" id="setGymList"></div>\
+    <button class="po-add-row-btn" id="setAddGymBtn">+ Add Gym Location</button>\
+  </div>\
+\
+  <div class="po-set-section">\
+    <h4>Split Cycle Sequence</h4>\
+    <div class="rot-list" id="setRotList"></div>\
+    <button class="po-add-row-btn" id="setAddRotBtn">+ Append Rotation Step</button>\
+    <div class="po-anchor-block">\
+      Split baseline calculated relative to rotation anchor date:<br>\
+      <input type="date" id="setAnchorDate" style="background:rgba(0,0,0,0.2);border:1px solid var(--border);color:#fff;padding:4px;border-radius:4px;font-family:inherit;font-size:11px;margin-top:4px"><br>\
+      Anchor landing day was: <select id="setAnchorId" style="background:rgba(0,0,0,0.2);border:1px solid var(--border);color:#fff;padding:3px;border-radius:4px;font-family:inherit;font-size:11px"></select>\
+    </div>\
+  </div>\
+\
+  <div class="po-set-section">\
+    <h4>Cloud Database Sync</h4>\
+    <div class="po-field">\
+      <label style="font-size:10px;color:var(--text-3)">Supabase Project URL</label>\
+      <input type="text" id="setSupaUrl" placeholder="https://your-project.supabase.co" style="padding:8px;font-size:12px;text-align:left;background:rgba(0,0,0,0.15);font-family:var(--font-mono)">\
+    </div>\
+    <div class="po-field" style="margin-top:8px">\
+      <label style="font-size:10px;color:var(--text-3)">Supabase Anon API Key</label>\
+      <input type="text" id="setSupaKey" placeholder="eyJhbGciOi..." style="padding:8px;font-size:12px;text-align:left;background:rgba(0,0,0,0.15);font-family:var(--font-mono)">\
+    </div>\
+    <div class="po-field" style="margin-top:8px">\
+      <label style="font-size:10px;color:var(--text-3)">Profile Sync Identifier Key</label>\
+      <input type="text" id="setAppKey" style="padding:8px;font-size:12px;text-align:left;background:rgba(0,0,0,0.15);font-family:var(--font-mono)">\
+    </div>\
+    <div class="sync-status" id="setSyncStatus">Local database mode is currently active.</div>\
+  </div>\
+\
+  <div class="po-modal-actions" style="margin-top:24px">\
+    <button class="po-btn-primary" id="settingsModalClose" style="width:100%">Apply & Exit Settings</button>\
+  </div>\
+</div>\
+</div>\
+\
+<script>\
+// Cloud connectivity keys placeholder blocks.\
+let SUPABASE_URL = "PASTE-SUPABASE-URL-HERE";\
+let SUPABASE_KEY = "PASTE-SUPABASE-ANON-KEY-HERE";\
+let APP_KEY = "tom-lifts-profile-key";\
+\
+const $ = id => document.getElementById(id);\
+\
+// Deep state engine catalog components.\
+let state = \{\
+  gyms: JSON.parse(JSON.stringify(CONFIG.gyms)),\
+  days: JSON.parse(JSON.stringify(CONFIG.days)),\
+  splitRotation: [...CONFIG.splitRotation],\
+  splitAnchor: \{ ...CONFIG.splitAnchor \},\
+  upgradeAtReps: CONFIG.upgradeAtReps,\
+  appTitle: CONFIG.appTitle,\
+  units: CONFIG.units,\
+  exercises: [],\
+  logs: [],\
+  weights: [],\
+  photos: [],\
+  completedWorkouts: []\
+\};\
+\
+// UI filter persistence trackers.\
+let currentGym = "";\
+let currentDay = "";\
+let activeExId = null;\
+\
+// Database Synchronization locks.\
+let pcSupa = null;\
+let pcLastSyncedJson = "";\
+let pcPushTimeout = null;\
+\
+function pcCollectState() \{\
+  return \{\
+    exercises: state.exercises,\
+    logs: state.logs,\
+    weights: state.weights,\
+    photos: state.photos,\
+    completedWorkouts: state.completedWorkouts\
+  \};\
+\}\
+\
+function pcSchedulePush() \{\
+  if (!pcSupa) return;\
+  if (pcPushTimeout) clearTimeout(pcPushTimeout);\
+  pcPushTimeout = setTimeout(async () => \{\
+    const pPayload = pcCollectState();\
+    const str = JSON.stringify(pPayload);\
+    if (str === pcLastSyncedJson) return;\
+    pcLastSyncedJson = str;\
+    try \{\
+      await pcSupa.from('app_state').upsert(\{ key: APP_KEY, data: pPayload, updated_at: new Date().toISOString() \});\
+    \} catch (_) \{\}\
+  \}, 1200);\
+\}\
+\
+function pcMaybeApplyRemote(remoteData) \{\
+  if (!remoteData) return;\
+  let changed = false;\
+  const fields = ['exercises', 'logs', 'weights', 'photos', 'completedWorkouts'];\
+  fields.forEach(f => \{\
+    if (remoteData[f] && JSON.stringify(remoteData[f]) !== JSON.stringify(state[f])) \{\
+      state[f] = remoteData[f];\
+      changed = true;\
+    \}\
+  \});\
+  if (changed) \{\
+    saveToStorage();\
+    renderGymSeg();\
+    renderDaySeg();\
+    syncActiveFilters();\
+    renderExerciseSelect();\
+    updateExerciseUI();\
+    renderWeightModule();\
+  \}\
+\}\
+\
+function saveToStorage() \{\
+  localStorage.setItem("po_state_v2", JSON.stringify(\{\
+    exercises: state.exercises,\
+    logs: state.logs,\
+    weights: state.weights,\
+    photos: state.photos,\
+    completedWorkouts: state.completedWorkouts\
+  \}));\
+  pcSchedulePush();\
+\}\
+\
+function loadState() \{\
+  // Application global variables properties recovery.\
+  const storedTitle = localStorage.getItem("po_cfg_appTitle");\
+  if (storedTitle !== null) state.appTitle = storedTitle;\
+  const storedUnits = localStorage.getItem("po_cfg_units");\
+  if (storedUnits !== null) state.units = storedUnits;\
+  const storedUpgrade = localStorage.getItem("po_cfg_upgradeAtReps");\
+  if (storedUpgrade !== null) state.upgradeAtReps = parseInt(storedUpgrade, 10) || 8;\
+\
+  const storedGyms = localStorage.getItem("po_cfg_gyms");\
+  if (storedGyms) state.gyms = JSON.parse(storedGyms);\
+  const storedRot = localStorage.getItem("po_cfg_splitRotation");\
+  if (storedRot) state.splitRotation = JSON.parse(storedRot);\
+  const storedAnchor = localStorage.getItem("po_cfg_splitAnchor");\
+  if (storedAnchor) state.splitAnchor = JSON.parse(storedAnchor);\
+\
+  const storedUrl = localStorage.getItem("po_sys_supaUrl");\
+  if (storedUrl !== null) SUPABASE_URL = storedUrl;\
+  const storedKey = localStorage.getItem("po_sys_supaKey");\
+  if (storedKey !== null) SUPABASE_KEY = storedKey;\
+  const storedAppKey = localStorage.getItem("po_sys_appKey");\
+  if (storedAppKey !== null) APP_KEY = storedAppKey;\
+\
+  // Exercise log entries recovery loop\
+  const raw = localStorage.getItem("po_state_v2");\
+  if (raw) \{\
+    try \{\
+      const parsed = JSON.parse(raw);\
+      state.exercises = parsed.exercises || [];\
+      state.logs = parsed.logs || [];\
+      state.weights = parsed.weights || [];\
+      state.photos = parsed.photos || [];\
+      state.completedWorkouts = parsed.completedWorkouts || [];\
+    \} catch(e) \{\
+      state.exercises = [];\
+    \}\
+  \} else \{\
+    // Seed system with our custom template.\
+    state.exercises = CONFIG.defaultExercises.map((x, idx) => (\{\
+      id: idx + 1,\
+      ...x\
+    \}));\
+    saveToStorage();\
+  \}\
+  \
+  // Backwards compatibility safety layer for old weight format types.\
+  let weightsMutated = false;\
+  state.weights = state.weights.map(entry => \{\
+    if (typeof entry === 'object' && entry !== null && !entry.hasOwnProperty('id')) \{\
+      entry.id = Math.random().toString(36).substring(2, 9) + Date.now();\
+      weightsMutated = true;\
+    \}\
+    return entry;\
+  \});\
+  if (weightsMutated) saveToStorage();\
+\
+  $('appTitle').textContent = state.appTitle;\
+  currentGym = state.gyms[0] ? state.gyms[0].id : "";\
+  currentDay = state.splitRotation[0] !== "rest" ? state.splitRotation[0] : (state.splitRotation[1] || "rest");\
+\}\
+\
+function computeSplitForDate(targetDateStr) \{\
+  if (!state.splitRotation || state.splitRotation.length === 0) return \{ id: "rest", name: "Rest" \};\
+  const anchorDate = new Date(state.splitAnchor.date + 'T00:00:00');\
+  const targetDate = new Date(targetDateStr + 'T00:00:00');\
+  const diffTime = targetDate.getTime() - anchorDate.getTime();\
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));\
+  \
+  let anchorIdx = state.splitRotation.indexOf(state.splitAnchor.splitId);\
+  if (anchorIdx === -1) anchorIdx = 0;\
+  \
+  let targetIdx = (anchorIdx + diffDays) % state.splitRotation.length;\
+  if (targetIdx < 0) targetIdx = state.splitRotation.length + targetIdx;\
+  \
+  const splitId = state.splitRotation[targetIdx];\
+  if (splitId === "rest") return \{ id: "rest", name: "Rest" \};\
+  \
+  const found = state.days.find(d => d.id === splitId);\
+  return found ? found : \{ id: splitId, name: splitId.toUpperCase() \};\
+\}\
+\
+function getTodayLocalDateStr() \{\
+  const d = new Date();\
+  const year = d.getFullYear();\
+  const month = String(d.getMonth() + 1).padStart(2, '0');\
+  const day = String(d.getDate()).padStart(2, '0');\
+  return `$\{year\}-$\{month\}-$\{day\}`;\
+\}\
+\
+function updateDayPill() \{\
+  const todayStr = getTodayLocalDateStr();\
+  const splitObj = computeSplitForDate(todayStr);\
+  \
+  const d = new Date();\
+  const options = \{ weekday: 'short', month: 'short', day: 'numeric' \};\
+  $('dayPillDate').textContent = d.toLocaleDateString('en-US', options).toUpperCase();\
+  \
+  const pillSplit = $('dayPillSplit');\
+  pillSplit.textContent = splitObj.name;\
+  if (splitObj.id === "rest") \{\
+    pillSplit.classList.add('is-rest');\
+  \} else \{\
+    pillSplit.classList.remove('is-rest');\
+  \}\
+\}\
+\
+$('dayPill').addEventListener('click', () => \{\
+  const todayStr = getTodayLocalDateStr();\
+  const splitObj = computeSplitForDate(todayStr);\
+  if (splitObj.id !== "rest") \{\
+    currentDay = splitObj.id;\
+    renderDaySeg();\
+    syncActiveFilters();\
+    renderExerciseSelect();\
+    updateExerciseUI();\
+  \}\
+\});\
+\
+function renderGymSeg() \{\
+  const wrap = $('gymSeg');\
+  wrap.innerHTML = "";\
+  state.gyms.forEach(g => \{\
+    const btn = document.createElement('button');\
+    btn.className = "po-seg-btn" + (g.id === currentGym ? " active" : "");\
+    btn.textContent = g.name;\
+    btn.type = "button";\
+    btn.addEventListener('click', () => \{\
+      currentGym = g.id;\
+      syncActiveFilters();\
+      renderExerciseSelect();\
+      updateExerciseUI();\
+    \});\
+    wrap.appendChild(btn);\
+  \});\
+\}\
+\
+function renderDaySeg() \{\
+  const wrap = $('daySeg');\
+  wrap.innerHTML = "";\
+  \
+  const distinctDays = [];\
+  state.splitRotation.forEach(dayId => \{\
+    if (dayId !== "rest" && !distinctDays.includes(dayId)) \{\
+      distinctDays.push(dayId);\
+    \}\
+  \});\
+  if (distinctDays.length === 0) \{\
+    state.days.forEach(d => distinctDays.push(d.id));\
+  \}\
+  \
+  distinctDays.forEach(dayId => \{\
+    const found = state.days.find(d => d.id === dayId);\
+    const label = found ? found.name : dayId.toUpperCase();\
+    \
+    const btn = document.createElement('button');\
+    btn.className = "po-seg-btn" + (dayId === currentDay ? " active" : "");\
+    btn.textContent = label;\
+    btn.type = "button";\
+    btn.addEventListener('click', () => \{\
+      currentDay = dayId;\
+      syncActiveFilters();\
+      renderExerciseSelect();\
+      updateExerciseUI();\
+    \});\
+    wrap.appendChild(btn);\
+  \});\
+\}\
+\
+function syncActiveFilters() \{\
+  const gBtns = $('gymSeg').querySelectorAll('.po-seg-btn');\
+  state.gyms.forEach((g, i) => \{\
+    if (gBtns[i]) \{\
+      if (g.id === currentGym) gBtns[i].classList.add('active');\
+      else gBtns[i].classList.remove('active');\
+    \}\
+  \});\
+  const dBtns = $('daySeg').querySelectorAll('.po-seg-btn');\
+  const distinctDays = [];\
+  state.splitRotation.forEach(id => \{ if (id !== "rest" && !distinctDays.includes(id)) distinctDays.push(id); \});\
+  if (distinctDays.length === 0) state.days.forEach(d => distinctDays.push(d.id));\
+  distinctDays.forEach((dayId, i) => \{\
+    if (dBts[i]) \{\
+      if (dayId === currentDay) dBts[i].classList.add('active');\
+      else dBts[i].classList.remove('active');\
+    \}\
+  \});\
+\}\
+\
+function renderExerciseSelect() \{\
+  const sel = $('exSelect');\
+  sel.innerHTML = "";\
+  const filtered = state.exercises.filter(x => (x.gym === currentGym || x.gym === "both") && x.day === currentDay);\
+  \
+  if (filtered.length === 0) \{\
+    sel.style.display = "none";\
+    $('editExBtn').disabled = true;\
+    $('noExMsg').style.display = "block";\
+    activeExId = null;\
+  \} else \{\
+    sel.style.display = "block";\
+    $('editExBtn').disabled = false;\
+    $('noExMsg').style.display = "none";\
+    \
+    filtered.forEach(x => \{\
+      const opt = document.createElement('option');\
+      opt.value = x.id;\
+      opt.textContent = x.name;\
+      sel.appendChild(opt);\
+    \});\
+    \
+    const stillExists = filtered.some(x => x.id === activeExId);\
+    if (!stillExists) activeExId = filtered[0].id;\
+    sel.value = activeExId;\
+  \}\
+\}\
+\
+$('exSelect').addEventListener('change', (e) => \{\
+  activeExId = parseInt(e.target.value, 10);\
+  updateExerciseUI();\
+\});\
+\
+// Reps block action management selectors.\
+const repsRow = $('repsRow');\
+repsRow.addEventListener('click', (e) => \{\
+  if (e.target.classList.contains('po-reps-pill')) \{\
+    repsRow.querySelectorAll('.po-reps-pill').forEach(b => b.classList.remove('active'));\
+    e.target.classList.add('active');\
+    repsRow.dataset.value = e.target.dataset.v;\
+  \}\
+\});\
+\
+function setRepsUIValue(val) \{\
+  repsRow.dataset.value = val;\
+  repsRow.querySelectorAll('.po-reps-pill').forEach(b => \{\
+    if (parseInt(b.dataset.v, 10) === parseInt(val, 10)) b.classList.add('active');\
+    else b.classList.remove('active');\
+  \});\
+\}\
+\
+function updateExerciseUI() \{\
+  const ex = state.exercises.find(x => x.id === activeExId);\
+  const logBtn = $('logBtn');\
+  \
+  if (!ex) \{\
+    $('lastSet').classList.remove('show');\
+    $('rxWrap').innerHTML = `<div class="po-rx-empty">Create or select an exercise above to see recommendations.</div>`;\
+    logBtn.disabled = true;\
+    $('oneRm').innerHTML = `\'97<span class="po-unit">$\{state.units\}</span>`;\
+    $('bestSet').textContent = "\'97";\
+    $('sessionCount').textContent = "\'97";\
+    renderSparkline([]);\
+    renderHistoryCard([]);\
+    return;\
+  \}\
+  \
+  logBtn.disabled = false;\
+  $('weightLabel').textContent = `Weight ($\{state.units\})`;\
+  $('oneRmUnit').textContent = state.units;\
+  \
+  if (ex.bw) \{\
+    $('bwBanner').classList.add('show');\
+    $('weightField').style.display = "none";\
+    $('logGrid').classList.add('po-bw-mode');\
+  \} else \{\
+    $('bwBanner').classList.remove('show');\
+    $('weightField').style.display = "flex";\
+    $('logGrid').classList.remove('po-bw-mode');\
+  \}\
+  \
+  const exLogs = state.logs.filter(l => l.exerciseId === ex.id).sort((a,b) => new Date(b.date) - new Date(a.date));\
+  \
+  // UI rendering inputs default metrics logic.\
+  if (exLogs.length > 0) \{\
+    const last = exLogs[0];\
+    $('lastSet').classList.add('show');\
+    $('lastSetValue').textContent = ex.bw ? `$\{last.reps\} reps` : `$\{last.weight\} $\{state.units\} \'d7 $\{last.reps\}`;\
+    $('lastSetMeta').textContent = relativeTime(last.date);\
+    \
+    if (!ex.bw) $('weightInput').value = last.weight;\
+    setRepsUIValue(last.reps);\
+  \} else \{\
+    $('lastSet').classList.remove('show');\
+    if (!ex.bw) $('weightInput').value = ex.startWeight || "";\
+    setRepsUIValue(8);\
+  \}\
+  \
+  // Analytics engine math processing definitions.\
+  let best1Rm = 0;\
+  let bestSetText = "\'97";\
+  let distinctDaysCount = new Set(ex
+\f1 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 tracker.html
+\f0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 Logs.map(l => l.date)).size;\
+  \
+  exLogs.forEach(l => \{\
+    let raw1Rm = l.reps === 1 ? l.weight : l.weight * (1 + l.reps / 30);\
+    if (ex.bw) raw1Rm = l.reps; // for sorting order baseline proxies\
+    if (raw1Rm > best1Rm) \{\
+      best1Rm = raw1Rm;\
+      bestSetText = ex.bw ? `$\{l.reps\} reps` : `$\{l.weight\} $\{state.units\} \'d7 $\{l.reps\}`;\
+    \}\
+  \});\
+  \
+  if (exLogs.length > 0) \{\
+    $('oneRm').innerHTML = ex.bw ? Best : `$\{Math.round(best1Rm)\}<span class="po-unit">$\{state.units\}</span>`;\
+    $('bestSet').textContent = bestSetText;\
+    $('sessionCount').textContent = distinctDaysCount;\
+  \} else \{\
+    $('oneRm').innerHTML = `\'97<span class="po-unit">$\{state.units\}</span>`;\
+    $('bestSet').textContent = "\'97";\
+    $('sessionCount').textContent = "\'97";\
+  \}\
+  \
+  // Progression prescriptive logic calculation block.\
+  renderPrescription(ex, exLogs);\
+  \
+  // Sparkline processing block array generation.\
+  const trendLogs = [...exLogs].reverse().slice(-10);\
+  renderSparkline(trendLogs.map(l => l.reps === 1 ? l.weight : l.weight * (1 + l.reps / 30)));\
+  \
+  // History card generator feed structure.\
+  renderHistoryCard(exLogs);\
+\}\
+\
+function renderPrescription(ex, exLogs) \{\
+  const wrap = $('rxWrap');\
+  if (exLogs.length === 0) \{\
+    wrap.innerHTML = `\
+      <div class="po-rx-card">\
+        <div class="po-rx-label">Baseline Entry</div>\
+        <div class="po-rx-headline">Establish baseline</div>\
+        <span class="po-rx-tag hold">LOG REQUIRED</span>\
+        <p class="po-rx-reason">Log your starting session. Perform a standard top set between $\{ex.repMin\}\'96$\{ex.repMax\} reps to establish your performance anchor.</p>\
+      </div>`;\
+    return;\
+  \}\
+  \
+  const last = exLogs[0];\
+  const targetUp = state.upgradeAtReps;\
+  \
+  if (last.reps >= targetUp) \{\
+    const nextWeight = ex.bw ? 0 : last.weight + ex.step;\
+    const headline = ex.bw ? `Aim for higher volume` : `Load $\{nextWeight\} $\{state.units\}`;\
+    const detail = ex.bw \
+      ? `You smashed the volume cap with $\{last.reps\} reps last time! Try pushing your physical limits further or adjust exercise complexity metrics.`\
+      : `Smashed the threshold target of $\{targetUp\} reps with a performance of $\{last.reps\} reps. Progression algorithm upgrades load structural variables by +$\{ex.step\}$\{state.units\}. Reset rep range down to your minimum boundary ($\{ex.repMin\}).`;\
+      \
+    wrap.innerHTML = `\
+      <div class="po-rx-card po-rx-up">\
+        <div class="po-rx-label">Progression Request Detected</div>\
+        <div class="po-rx-headline">$\{headline\}</div>\
+        <span class="po-rx-tag up">INCREASE PERFORMANCE</span>\
+        <p class="po-rx-reason">$\{detail\}</p>\
+      </div>`;\
+  \} else if (last.reps < ex.repMin) \{\
+    const nextWeight = ex.bw ? 0 : Math.max(ex.startWeight || 0, last.weight - ex.step);\
+    const headline = ex.bw ? `Focus on clean performance form` : `Reduce load to $\{nextWeight\} $\{state.units\}`;\
+    const detail = ex.bw\
+      ? `Logged volume fell short of minimum targets ($\{ex.repMin\}). Focus on high quality movement range mechanics to secure strength progression locks.`\
+      : `Performance dropped below target floor of $\{ex.repMin\} reps. Deload algorithm reduces working metrics configuration by -$\{ex.step\}$\{state.units\} to verify technical mechanics stability.`;\
+      \
+    wrap.innerHTML = `\
+      <div class="po-rx-card po-rx-down">\
+        <div class="po-rx-label">Fatigue Optimization Flagged</div>\
+        <div class="po-rx-headline">$\{headline\}</div>\
+        <span class="po-rx-tag down">STRATEGIC DELOAD</span>\
+        <p class="po-rx-reason">$\{detail\}</p>\
+      </div>`;\
+  \} else \{\
+    const headline = ex.bw ? `Chase $\{targetUp\} Reps` : `Maintain $\{last.weight\} $\{state.units\}`;\
+    const detail = ex.bw\
+      ? `Currently solid inside program range. Push your performance limits to secure $\{targetUp\} reps to activate load multipliers.`\
+      : `Working inside targets range ($\{last.reps\}/$\{targetUp\} reps completed). Maintain matching intensity structure and focus on tracking higher execution volume profiles next workout loop.`;\
+      \
+    wrap.innerHTML = `\
+      <div class="po-rx-card">\
+        <div class="po-rx-label">Intensity Lock Confirmed</div>\
+        <div class="po-rx-headline">$\{headline\}</div>\
+        <span class="po-rx-tag hold">STABILIZE DYNAMICS</span>\
+        <p class="po-rx-reason">$\{detail\}</p>\
+      </div>`;\
+  \}\
+\}\
+\
+function renderSparkline(points) \{\
+  const svg = $('sparkline');\
+  svg.querySelectorAll('.po-spark-line, .po-spark-fill').forEach(n => n.remove());\
+  \
+  if (points.length < 2) \{\
+    $('sparkEmpty').style.display = "block";\
+    return;\
+  \}\
+  $('sparkEmpty').style.display = "none";\
+  \
+  const width = 300;\
+  const height = 60;\
+  const padding = 6;\
+  \
+  const min = Math.min(...points);\
+  const max = Math.max(...points);\
+  const spread = max - min === 0 ? 1 : max - min;\
+  \
+  const coords = points.map((p, idx) => \{\
+    const x = (idx / (points.length - 1)) * (width - padding * 2) + padding;\
+    const y = height - ((p - min) / spread) * (height - padding * 2) - padding;\
+    return \{ x, y \};\
+  \});\
+  \
+  let dPath = `M $\{coords[0].x\} $\{coords[0].y\}`;\
+  for(let i=1; i<coords.length; i++) \{\
+    dPath += ` L $\{coords[i].x\} $\{coords[i].y\}`;\
+  \}\
+  \
+  const fillPath = `$\{dPath\} L $\{coords[coords.length-1].x\} $\{height\} L $\{coords[0].x\} $\{height\} Z`;\
+  \
+  const fillEl = document.createElementNS("http://www.w3.org/2000/svg", "path");\
+  fillEl.setAttribute("class", "po-spark-fill");\
+  fillEl.setAttribute("d", fillPath);\
+  \
+  const lineEl = document.createElementNS("http://www.w3.org/2000/svg", "path");\
+  lineEl.setAttribute("class", "po-spark-line");\
+  lineEl.setAttribute("d", dPath);\
+  \
+  svg.appendChild(fillEl);\
+  svg.appendChild(lineEl);\
+\}\
+\
+function renderHistoryCard(exLogs) \{\
+  const wrap = $('historyCard');\
+  if (exLogs.length === 0) \{\
+    wrap.innerHTML = `<div class="po-empty">No logs completed yet.</div>`;\
+    return;\
+  \}\
+  \
+  wrap.innerHTML = "";\
+  exLogs.forEach(l => \{\
+    const row = document.createElement('div');\
+    row.className = "po-hist-row";\
+    \
+    const ex = state.exercises.find(x => x.id === l.exerciseId);\
+    const label = ex && ex.bw ? `$\{l.reps\} REPS` : `$\{l.weight\} \'d7 $\{l.reps\}`;\
+    \
+    row.innerHTML = `\
+      <span class="po-hist-date">$\{l.date.substring(5)\}</span>\
+      <span class="po-hist-set">$\{label\}</span>\
+      <button class="po-hist-del" type="button" title="Delete entry">&times;</button>\
+    `;\
+    \
+    row.querySelector('.po-hist-del').addEventListener('click', () => \{\
+      if(confirm("Permanently wipe this performance log record entry?")) \{\
+        state.logs = state.logs.filter(x => x.id !== l.id);\
+        saveToStorage();\
+        updateExerciseUI();\
+        renderWeightModule(); // Volume cascade impact updates\
+      \}\
+    \});\
+    wrap.appendChild(row);\
+  \});\
+\}\
+\
+// Global click listeners adjustment components additions multipliers logic\
+$('weightUpBtn').addEventListener('click', () => \{\
+  const inp = $('weightInput');\
+  inp.value = (parseFloat(inp.value) || 0) + 2.5;\
+\});\
+$('weightDownBtn').addEventListener('click', () => \{\
+  const inp = $('weightInput');\
+  inp.value = Math.max(0, (parseFloat(inp.value) || 0) - 2.5);\
+\});\
+\
+$('logBtn').addEventListener('click', () => \{\
+  const ex = state.exercises.find(x => x.id === activeExId);\
+  if (!ex) return;\
+  \
+  const weightVal = ex.bw ? 0 : parseFloat($('weightInput').value) || 0;\
+  const repsVal = parseInt($('repsRow').dataset.value, 10) || 8;\
+  const todayStr = getTodayLocalDateStr();\
+  \
+  // Check for duplicates on same date entry parameters matching\
+  const dupIdx = state.logs.findIndex(l => l.exerciseId === ex.id && l.date === todayStr);\
+  if(dupIdx !== -1) \{\
+    state.logs[dupIdx].weight = weightVal;\
+    state.logs[dupIdx].reps = repsVal;\
+  \} else \{\
+    state.logs.unshift(\{\
+      id: Date.now(),\
+      exerciseId: ex.id,\
+      date: todayStr,\
+      weight: weightVal,\
+      reps: repsVal\
+    \});\
+  \}\
+  \
+  saveToStorage();\
+  updateExerciseUI();\
+  renderWeightModule();\
+  \
+  // Haptic feedback indicator anchor logic mapping simulation triggers.\
+  const originalBackground = $('logBtn').style.background;\
+  $('logBtn').style.background = "linear-gradient(180deg, #6ee7b7 0%, #34d399 100%)";\
+  $('logBtn').textContent = "SET SECURED!";\
+  setTimeout(() => \{\
+    $('logBtn').style.background = "";\
+    $('logBtn').textContent = "Log set";\
+  \}, 1000);\
+\});\
+\
+// Exercise manipulation CRUD Modals handlers actions\
+$('addExBtn').addEventListener('click', () => \{\
+  $('exModalTitle').textContent = "Add exercise";\
+  $('exName').value = "";\
+  $('exBw').checked = false;\
+  $('exStartWeightField').style.display = "flex";\
+  $('exStartWeight').value = "";\
+  $('exRepMin').value = "6";\
+  $('exRepMax').value = "10";\
+  $('exStep').value = "2.5";\
+  $('exModalDelete').style.display = "none";\
+  \
+  renderModalSegs(null);\
+  \
+  $('exModalBg').classList.add('show');\
+  $('exModalBg').dataset.mode = "add";\
+\});\
+\
+$('editExBtn').addEventListener('click', () => \{\
+  const ex = state.exercises.find(x => x.id === activeExId);\
+  if (!ex) return;\
+  \
+  $('exModalTitle').textContent = "Edit exercise settings";\
+  $('exName').value = ex.name;\
+  $('exBw').checked = !!ex.bw;\
+  $('exStartWeightField').style.display = ex.bw ? "none" : "flex";\
+  $('exStartWeight').value = ex.startWeight || "";\
+  $('exRepMin').value = ex.repMin;\
+  $('exRepMax').value = ex.repMax;\
+  $('exStep').value = ex.step;\
+  $('exModalDelete').style.display = "block";\
+  \
+  renderModalSegs(ex);\
+  \
+  $('exModalBg').classList.add('show');\
+  $('exModalBg').dataset.mode = "edit";\
+\});\
+\
+$('exBw').addEventListener('change', (e) => \{\
+  $('exStartWeightField').style.display = e.target.checked ? "none" : "flex";\
+\});\
+\
+function renderModalSegs(ex) \{\
+  const gWrap = $('exGymSeg');\
+  gWrap.innerHTML = "";\
+  const targetedGym = ex ? ex.gym : currentGym;\
+  \
+  state.gyms.forEach(g => \{\
+    const b = document.createElement('button');\
+    b.textContent = g.name;\
+    b.type = "button";\
+    if (g.id === targetedGym) b.className = "active";\
+    b.addEventListener('click', () => \{\
+      gWrap.querySelectorAll('button').forEach(x => x.classList.remove('active'));\
+      b.className = "active";\
+      gWrap.dataset.value = g.id;\
+    \});\
+    gWrap.appendChild(b);\
+  \});\
+  gWrap.dataset.value = targetedGym;\
+  \
+  // Combine custom loops array sequence elements to select assignment targets.\
+  const dWrap =  $('exDaySeg');\
+  dWrap.innerHTML = "";\
+  const targetedDay = ex ? ex.day : currentDay;\
+  \
+  const distinctDays = [];\
+  state.splitRotation.forEach(id => \{ if (id !== "rest" && !distinctDays.includes(id)) distinctDays.push(id); \});\
+  if (distinctDays.length === 0) state.days.forEach(d => distinctDays.push(d.id));\
+  \
+  distinctDays.forEach(dayId => \{\
+    const found = state.days.find(d => d.id === dayId);\
+    const label = found ? found.name : dayId.toUpperCase();\
+    \
+    const b = document.createElement('button');\
+    b.textContent = label;\
+    b.type = "button";\
+    if (dayId === targetedDay) b.className = "active";\
+    b.addEventListener('click', () => \{\
+      dWrap.querySelectorAll('button').forEach(x => x.classList.remove('active'));\
+      b.className = "active";\
+      dWrap.dataset.value = dayId;\
+    \});\
+    dWrap.appendChild(b);\
+  \});\
+  dWrap.dataset.value = targetedDay;\
+\}\
+\
+$('exModalCancel').addEventListener('click', () => $('exModalBg').classList.remove('show'));\
+\
+$('exModalSave').addEventListener('click', () => \{\
+  const mode = $('exModalBg').dataset.mode;\
+  const name = $('exName').value.trim();\
+  if(!name) \{ alert("Please provide a valid movement name label."); return; \}\
+  \
+  const gymValue = $('exGymSeg').dataset.value;\
+  const dayValue = $('exDaySeg').dataset.value;\
+  const isBw = $('exBw').checked;\
+  const repMin = parseInt($('exRepMin').value, 10) || 6;\
+  const repMax = parseInt($('exRepMax').value, 10) || 12;\
+  const step = parseFloat($('exStep').value) || 2.5;\
+  const startWeight = isBw ? 0 : parseFloat($('exStartWeight').value) || 0;\
+  \
+  if (mode === "add") \{\
+    const newId = Date.now();\
+    state.exercises.push(\{\
+      id: newId,\
+      name, gym: gymValue, day: dayValue, bw: isBw, repMin, repMax, step, startWeight\
+    \});\
+    activeExId = newId;\
+  \} else \{\
+    const idx = state.exercises.findIndex(x => x.id === activeExId);\
+    if (idx !== -1) \{\
+      state.exercises[idx] = \{\
+        ...state.exercises[idx],\
+        name, gym: gymValue, day: dayValue, bw: isBw, repMin, repMax, step, startWeight\
+      \};\
+    \}\
+  \}\
+  \
+  saveToStorage();\
+  $('exModalBg').classList.remove('show');\
+  \
+  currentGym = gymValue;\
+  currentDay = dayValue;\
+  renderGymSeg();\
+  renderDaySeg();\
+  syncActiveFilters();\
+  renderExerciseSelect();\
+  updateExerciseUI();\
+\});\
+\
+$('exModalDelete').addEventListener('click', () => \{\
+  if (confirm("Wipe this exercise configuration layout and ALL associated localized log history logs forever?")) \{\
+    state.exercises = state.exercises.filter(x => x.id !== activeExId);\
+    state.logs = state.logs.filter(l => l.exerciseId !== activeExId);\
+    saveToStorage();\
+    $('exModalBg').classList.remove('show');\
+    renderExerciseSelect();\
+    updateExerciseUI();\
+  \}\
+\});\
+\
+// Relative calculation timeframe parsing logic mapping wrapper.\
+function relativeTime(dateStr) \{\
+  const now = new Date();\
+  const past = new Date(dateStr + 'T00:00:00');\
+  const diffTime = now.getTime() - past.getTime();\
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));\
+  if (diffDays === 0) return "today";\
+  if (diffDays === 1) return "yesterday";\
+  return `$\{diffDays\} days ago`;\
+\}\
+\
+// Gear core runtime tracking variables block panel interface triggers mapping loops\
+$('settingsBtn').addEventListener('click', () => \{\
+  $('setAppTitle').value = state.appTitle;\
+  $('setUpgradeReps').value = state.upgradeAtReps;\
+  $('setAnchorDate').value = state.splitAnchor.date;\
+  \
+  // Set up weight units segment choice\
+  const uSeg = $('setUnitSeg');\
+  uSeg.querySelectorAll('button').forEach(b => \{\
+    if (b.dataset.v === state.units) b.className = "active";\
+    else b.className = "";\
+    b.onclick = () => \{\
+      uSeg.querySelectorAll('button').forEach(x => x.className = "");\
+      b.className = "active";\
+      uSeg.dataset.value = b.dataset.v;\
+    \};\
+  \});\
+  uSeg.dataset.value = state.units;\
+  \
+  renderSettingsGymList();\
+  renderSettingsRotList();\
+  \
+  // Setup configuration anchor selector\
+  const ancSel = $('setAnchorId');\
+  ancSel.innerHTML = "";\
+  state.days.forEach(d => \{\
+    const o = document.createElement('option');\
+    o.value = d.id; o.textContent = d.name;\
+    ancSel.appendChild(o);\
+  \});\
+  const restOpt = document.createElement('option');\
+  restOpt.value = "rest"; restOpt.textContent = "REST DAY";\
+  ancSel.appendChild(restOpt);\
+  ancSel.value = state.splitAnchor.splitId;\
+\
+  // Supabase management display metrics loading locks setup fields\
+  $('setSupaUrl').value = SUPABASE_URL.indexOf('PASTE-') === 0 ? "" : SUPABASE_URL;\
+  $('setSupaKey').value = SUPABASE_KEY.indexOf('PASTE-') === 0 ? "" : SUPABASE_KEY;\
+  $('setAppKey').value = APP_KEY;\
+  \
+  if (pcSupa) \{\
+    $('setSyncStatus').innerHTML = `<em>Connected</em> to cloud storage bucket key profile identity pipeline.`;\
+  \} else \{\
+    $('setSyncStatus').textContent = `Local-only security sandbox architecture is active. Complete integration inputs to activate real-time device pooling loops.`;\
+  \}\
+\
+  $('settingsModalBg').classList.add('show');\
+\});\
+\
+function renderSettingsGymList() \{\
+  const c = $('setGymList'); c.innerHTML = "";\
+  state.gyms.forEach((g, idx) => \{\
+    const r = document.createElement('div'); r.className = "po-set-row";\
+    r.innerHTML = `\
+      <input type="text" value="$\{g.name\}" data-idx="$\{idx\}" class="po-gym-input-field">\
+      <button type="button" class="po-mini-btn del" title="Delete gym location">&times;</button>\
+    `;\
+    r.querySelector('.del').onclick = () => \{\
+      if (state.gyms.length <= 1) \{ alert("Catalog requirements call for maintaining a baseline minimal anchor count of 1 gym point."); return; \}\
+      state.gyms.splice(idx, 1);\
+      renderSettingsGymList();\
+    \};\
+    c.appendChild(r);\
+  \});\
+\}\
+$('setAddGymBtn').onclick = () => \{\
+  state.gyms.push(\{ id: "gym-" + Date.now(), name: "New Location Venue" \});\
+  renderSettingsGymList();\
+\};\
+\
+function renderSettingsRotList() \{\
+  const c = $('setRotList'); c.innerHTML = "";\
+  state.splitRotation.forEach((dayId, idx) => \{\
+    const r = document.createElement('div'); r.className = "rot-row";\
+    \
+    let optionsHtml = "";\
+    state.days.forEach(d => \{\
+      optionsHtml += `<option value="$\{d.id\}" $\{d.id === dayId ? 'selected' : ''\}>$\{d.name\}</option>`;\
+    \});\
+    optionsHtml += `<option value="rest" $\{dayId === 'rest' ? 'selected' : ''\}>REST</option>`;\
+    \
+    r.innerHTML = `\
+      <span class="rot-row-num">$\{idx + 1\}</span>\
+      <select class="rot-select-field" style="background:transparent;border:none;color:#fff;font-family:inherit;font-size:13px;width:100%;outline:none">$\{optionsHtml\}</select>\
+      <button type="button" class="rot-mini up" $\{idx === 0 ? 'disabled' : ''\} title="Move item up">&blacktriangle;</button>\
+      <button type="button" class="rot-mini down" $\{idx === state.splitRotation.length - 1 ? 'disabled' : ''\} title="Move item down">&blacktriangledown;</button>\
+      <button type="button" class="rot-mini del" title="Remove interval block Step">&times;</button>\
+    `;\
+    \
+    r.querySelector('.up').onclick = () => \{\
+      const tmp = state.splitRotation[idx]; state.splitRotation[idx] = state.splitRotation[idx-1]; state.splitRotation[idx-1] = tmp;\
+      renderSettingsRotList();\
+    \};\
+    r.querySelector('.down').onclick = () => \{\
+      const tmp = state.splitRotation[idx]; state.splitRotation[idx] = state.splitRotation[idx+1]; state.splitRotation[idx+1] = tmp;\
+      renderSettingsRotList();\
+    \};\
+    r.querySelector('.del').onclick = () => \{\
+      if (state.splitRotation.length <= 1) \{ alert("Core iteration metrics require retaining a baseline pattern floor setup of 1 sequence node link elements."); return; \}\
+      state.splitRotation.splice(idx, 1);\
+      renderSettingsRotList();\
+    \};\
+    r.querySelector('select').onchange = (e) => \{\
+      state.splitRotation[idx] = e.target.value;\
+    \};\
+    c.appendChild(r);\
+  \});\
+\}\
+$('setAddRotBtn').onclick = () => \{\
+  state.splitRotation.push("rest");\
+  renderSettingsRotList();\
+\};\
+\
+$('settingsModalClose').onclick = () => \{\
+  // Read core settings inputs variables logic mappings.\
+  state.appTitle = $('setAppTitle').value.trim() || "Tom Lifts Tracker";\
+  state.units = $('setUnitSeg').dataset.value || "kg";\
+  state.upgradeAtReps = parseInt($('setUpgradeReps').value, 10) || 8;\
+  \
+  // Collect modified gyms items from rows\
+  const gymRows = $('setGymList').querySelectorAll('.po-set-row');\
+  const updatedGyms = [];\
+  gymRows.forEach(row => \{\
+    const inp = row.querySelector('.po-gym-input-field');\
+    const idx = parseInt(inp.dataset.idx, 10);\
+    const oldGym = state.gyms[idx];\
+    if (oldGym) \{\
+      updatedGyms.push(\{ id: oldGym.id, name: inp.value.trim() || "Unnamed Gym Location Spot" \});\
+    \}\
+  \});\
+  if (updatedGyms.length > 0) state.gyms = updatedGyms;\
+\
+  state.splitAnchor.date = $('setAnchorDate').value || getTodayLocalDateStr();\
+  state.splitAnchor.splitId = $('setAnchorId').value;\
+  \
+  // Sync core global key arrays elements parameters definitions values properties persistence locks.\
+  localStorage.setItem("po_cfg_appTitle", state.appTitle);\
+  localStorage.setItem("po_cfg_units", state.units);\
+  localStorage.setItem("po_cfg_upgradeAtReps", state.upgradeAtReps.toString());\
+  localStorage.setItem("po_cfg_gyms", JSON.stringify(state.gyms));\
+  localStorage.setItem("po_cfg_splitRotation", JSON.stringify(state.splitRotation));\
+  localStorage.setItem("po_cfg_splitAnchor", JSON.stringify(state.splitAnchor));\
+\
+  // Supabase deployment inputs check and injection updates configuration mapping block\
+  const urlInp = $('setSupaUrl').value.trim();\
+  const keyInp = $('setSupaKey').value.trim();\
+  const appKeyInp = $('setAppKey').value.trim() || "tom-lifts-profile-key";\
+  \
+  localStorage.setItem("po_sys_supaUrl", urlInp);\
+  localStorage.setItem("po_sys_supaKey", keyInp);\
+  localStorage.setItem("po_sys_appKey", appKeyInp);\
+  \
+  SUPABASE_URL = urlInp || "PASTE-SUPABASE-URL-HERE";\
+  SUPABASE_KEY = keyInp || "PASTE-SUPABASE-ANON-KEY-HERE";\
+  APP_KEY = appKeyInp;\
+\
+  $('appTitle').textContent = state.appTitle;\
+  \
+  // Verify matching fallback indexes logic loops components configuration safety triggers boundaries\
+  if (!state.gyms.some(g => g.id === currentGym)) currentGym = state.gyms[0] ? state.gyms[0].id : "";\
+  const distinctDays = [];\
+  state.splitRotation.forEach(id => \{ if (id !== "rest" && !distinctDays.includes(id)) distinctDays.push(id); \});\
+  if (distinctDays.length === 0) state.days.forEach(d => distinctDays.push(d.id));\
+  if (!distinctDays.includes(currentDay)) currentDay = distinctDays[0] || "rest";\
+\
+  // Re-render UI block loop completely context refresh pipeline triggering.\
+  updateDayPill();\
+  renderGymSeg();\
+  renderDaySeg();\
+  syncActiveFilters();\
+  renderExerciseSelect();\
+  updateExerciseUI();\
+  renderWeightModule();\
+\
+  $('settingsModalBg').classList.remove('show');\
+\};\
+\
+// Setup input fields monitoring to block page clicks bleed-through interactions bugs.\
+document.querySelectorAll('.po-modal input, .po-modal select').forEach(element => \{\
+  element.addEventListener('click', (e) => e.stopPropagation());\
+\});\
+\
+\
+/* ==========================================================================\
+   WEIGHT MODULE ENGINE CODE - TRACKING, ALGORITHMS & HISTOGRAM INTEGRATION\
+   ========================================================================== */\
+\
+function renderWeightModule() \{\
+  const todayStr = getTodayLocalDateStr();\
+  $('wtUnit').textContent = state.units;\
+  $('wtUnitStatic').textContent = state.units;\
+  \
+  const todayEntry = state.weights.find(w => w.date === todayStr);\
+  if (todayEntry) \{\
+    $('wtInputRow').classList.add('hidden');\
+    $('wtLocked').classList.remove('hidden');\
+    $('wtLockedValue').textContent = `$\{todayEntry.weight\} $\{state.units\}`;\
+    $('wtInput').value = todayEntry.weight;\
+  \} else \{\
+    $('wtInputRow').classList.remove('hidden');\
+    $('wtLocked').classList.add('hidden');\
+    const chron = [...state.weights].sort((a,b) => new Date(a.date) - new Date(b.date));\
+    $('wtInput').value = chron.length > 0 ? chron[chron.length - 1].weight : "";\
+  \}\
+  \
+  if (state.weights.length === 0) \{\
+    $('wtNum').textContent = "\'97";\
+    $('wtDelta').classList.add('hidden');\
+    $('wtStreak').classList.add('hidden');\
+    $('wtEmpty').style.display = "block";\
+    $('wtChartWrap').classList.add('hidden');\
+    $('wtLegend').classList.add('hidden');\
+    $('wtComp').classList.add('hidden');\
+    $('wtProgressCount').textContent = `$\{state.photos.length\} photos`;\
+    return;\
+  \}\
+  \
+  $('wtEmpty').style.display = "none";\
+  $('wtChartWrap').classList.remove('hidden');\
+  $('wtLegend').classList.remove('hidden');\
+  \
+  const sorted = [...state.weights].sort((a,b) => new Date(b.date) - new Date(a.date));\
+  const latestWeight = sorted[0].weight;\
+  $('wtNum').textContent = latestWeight.toFixed(1);\
+  \
+  // Calculate relative variance deltas metrics boundaries anchors loops triggers proxy configurations\
+  if (sorted.length > 1) \{\
+    $('wtDelta').classList.remove('hidden');\
+    const prev = sorted[1].weight;\
+    const diff = latestWeight - prev;\
+    const sign = diff > 0 ? "+" : "";\
+    $('wtDelta').textContent = `$\{sign\}$\{diff.toFixed(1)\} $\{state.units\} vs last entry`;\
+  \} else \{\
+    $('wtDelta').classList.add('hidden');\
+  \}\
+  \
+  // Calculate streak properties configuration locks.\
+  const streak = calculateWeightStreak();\
+  if (streak >= 2) \{\
+    $('wtStreak').classList.remove('hidden');\
+    $('wtStreakNum').textContent = `$\{streak\} day log streak`;\
+  \} else \{\
+    $('wtStreak').classList.add('hidden');\
+  \}\
+  \
+  $('wtProgressCount').textContent = `$\{state.photos.length\} photo$\{state.photos.length === 1 ? '' : 's'\}`;\
+  \
+  // Invoke downstream component visualization builders vectors loops\
+  renderWeightChart();\
+  renderBodyCompositionEstimate();\
+  renderTodayWorkoutSummaryBlock();\
+\}\
+\
+function calculateWeightStreak() \{\
+  if (state.weights.length === 0) return 0;\
+  const loggedDates = new Set(state.weights.map(w => w.date));\
+  let streak = 0;\
+  let checkDate = new Date();\
+  \
+  // If haven't logged today yet, let check sequence drop backward to yesterday baseline proxy limits\
+  let todayStr = getTodayLocalDateStr();\
+  if (!loggedDates.has(todayStr)) \{\
+    checkDate.setDate(checkDate.getDate() - 1);\
+  \}\
+  \
+  while (true) \{\
+    const y = checkDate.getFullYear();\
+    const m = String(checkDate.getMonth() + 1).padStart(2, '0');\
+    const d = String(checkDate.getDate()).padStart(2, '0');\
+    const key = `$\{y\}-$\{m\}-$\{d\}`;\
+    \
+    if (loggedDates.has(key)) \{\
+      streak++;\
+      checkDate.setDate(checkDate.getDate() - 1);\
+    \} else \{\
+      break;\
+    \}\
+  \}\
+  return streak;\
+\}\
+\
+$('wtSaveBtn').addEventListener('click', () => \{\
+  const val = parseFloat($('wtInput').value);\
+  if (!val || val <= 0) \{ alert("Please provide a valid entry load weight value dimension metrics."); return; \}\
+  \
+  const todayStr = getTodayLocalDateStr();\
+  const existingIdx = state.weights.findIndex(w => w.date === todayStr);\
+  \
+  if (existingIdx !== -1) \{\
+    state.weights[existingIdx].weight = val;\
+  \} else \{\
+    state.weights.push(\{\
+      id: Math.random().toString(36).substring(2, 9) + Date.now(),\
+      date: todayStr,\
+      weight: val\
+    \});\
+  \}\
+  \
+  saveToStorage();\
+  renderWeightModule();\
+\});\
+\
+$('wtEditBtn').addEventListener('click', () => \{\
+  $('wtInputRow').classList.remove('hidden');\
+  $('wtLocked').classList.add('hidden');\
+  $('wtInput').focus();\
+\});\
+\
+function compute7DayAverages(chronologicalEntries) \{\
+  const avgs = [];\
+  for (let i = 0; i < chronologicalEntries.length; i++) \{\
+    const targetDate = new Date(chronologicalEntries[i].date + 'T00:00:00');\
+    let sum = 0;\
+    let count = 0;\
+    \
+    for (let j = 0; j <= i; j++) \{\
+      const entryDate = new Date(chronologicalEntries[j].date + 'T00:00:00');\
+      const diffTime = targetDate.getTime() - entryDate.getTime();\
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);\
+      \
+      if (diffDays >= 0 && diffDays < 7) \{\
+        sum += chronologicalEntries[j].weight;\
+        count++;\
+      \}\
+    \}\
+    avgs.push(count > 0 ? sum / count : chronologicalEntries[i].weight);\
+  \}\
+  return avgs;\
+\}\
+\
+function renderWeightChart() \{\
+  const chron = [...state.weights].sort((a,b) => new Date(a.date) - new Date(b.date)).slice(-30);\
+  const container = $('wtChartContent');\
+  container.innerHTML = "";\
+  \
+  if (chron.length === 0) return;\
+  \
+  $('wtMeta').textContent = `$\{state.weights.length\} entries total`;\
+  \
+  const weightsOnly = chron.map(w => w.weight);\
+  const movingAverages = compute7DayAverages(chron);\
+  \
+  const allValues = [...weightsOnly, ...movingAverages];\
+  let min = Math.min(...allValues);\
+  let max = Math.max(...allValues);\
+  \
+  if (max === min) \{\
+    min -= 2;\
+    max += 2;\
+  \} else \{\
+    const pad = (max - min) * 0.15;\
+    min = Math.max(0, min - pad);\
+    max += pad;\
+  \}\
+  \
+  $('wtYAxisMax').textContent = max.toFixed(1);\
+  $('wtYAxisMin').textContent = min.toFixed(1);\
+  \
+  const width = 320;\
+  const height = 130;\
+  const getX = idx => chron.length <= 1 ? width / 2 : (idx / (chron.length - 1)) * 320;\
+  const getY = val => height - ((val - min) / (max - min)) * height;\
+  \
+  // Generate raw background connecting sequence dashed links indicators paths lines\
+  if (chron.length >= 2) \{\
+    let dRaw = `M $\{getX(0)\} $\{getY(chron[0].weight)\}`;\
+    for (let i = 1; i < chron.length; i++) \{\
+      dRaw += ` L $\{getX(i)\} $\{getY(chron[i].weight)\}`;\
+    \}\
+    const pathRaw = document.createElementNS("http://www.w3.org/2000/svg", "path");\
+    pathRaw.setAttribute("class", "wt-line-raw");\
+    pathRaw.setAttribute("d", dRaw);\
+    container.appendChild(pathRaw);\
+    \
+    // Generate trending 7-day rolling baseline smoother vector line path components elements variables properties locks\
+    let dAvg = `M $\{getX(0)\} $\{getY(movingAverages[0])\}`;\
+    for (let i = 1; i < chronologicalLength = chron.length; i++) \{\
+      dAvg += ` L $\{getX(i)\} $\{getY(movingAverages[i])\}`;\
+    \}\
+    \
+    const fillPath = `$\{dAvg\} L $\{getX(chron.length - 1)\} $\{height\} L $\{getX(0)\} $\{height\} Z`;\
+    const fillEl = document.createElementNS("http://www.w3.org/2000/svg", "path");\
+    fillEl.setAttribute("class", "po-spark-fill");\
+    fillEl.setAttribute("fill", "url(#wtFill)");\
+    fillEl.setAttribute("d", fillPath);\
+    container.appendChild(fillEl);\
+    \
+    const pathAvg = document.createElementNS("http://www.w3.org/2000/svg", "path");\
+    pathAvg.setAttribute("class", "wt-line-avg");\
+    pathAvg.setAttribute("d", dAvg);\
+    pathAvg.setAttribute("filter", "url(#wtGlow)");\
+    container.appendChild(pathAvg);\
+  \}\
+  \
+  // Highlight terminal anchor metrics points nodes loop elements properties locks\
+  chron.forEach((w, idx) => \{\
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");\
+    circle.setAttribute("class", "wt-dot");\
+    circle.setAttribute("cx", getX(idx));\
+    circle.setAttribute("cy", getY(w.weight));\
+    circle.setAttribute("r", chron.length > 15 ? "2.5" : "3.5");\
+    \
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");\
+    title.textContent = `$\{w.date\}: $\{w.weight\} $\{state.units\}`;\
+    circle.appendChild(title);\
+    container.appendChild(circle);\
+  \});\
+\}\
+\
+function renderBodyCompositionEstimate() \{\
+  const compWrap = $('wtComp');\
+  const windowDays = CONFIG.composition.windowDays || 30;\
+  \
+  if (!CONFIG.composition.enabled || state.weights.length < 2) \{\
+    compWrap.classList.add('hidden');\
+    return;\
+  \}\
+  \
+  const chronWeights = [...state.weights].sort((a,b) => new Date(a.date) - new Date(b.date));\
+  const latestWeightEntry = chronologicalWeights[chronologicalWeights.length - 1];\
+  const targetPastDate = new Date(new Date(latestWeightEntry.date + 'T00:00:00').getTime() - windowDays * 24 * 60 * 60 * 1000);\
+  \
+  const baseWeightEntry = chronologicalWeights.find(w => new Date(w.date + 'T00:00:00') >= targetPastDate);\
+  if (!baseWeightEntry || baseWeightEntry.date === latestWeightEntry.date) \{\
+    compWrap.classList.add('hidden');\
+    return;\
+  \}\
+  \
+  const weightChange = latestWeightEntry.weight - baseWeightEntry.weight;\
+  const activeObservedDays = Math.max(1, Math.round((new Date(latestWeightEntry.date + 'T00:00:00').getTime() - new Date(baseWeightEntry.date + 'T00:00:00').getTime()) / (1000 * 60 * 60 * 24)));\
+  \
+  // Calculate relative compound volume scaling proxies changes over exact timeframe anchor nodes indicators matching metrics properties loop variables loops\
+  let strengthSum = 0;\
+  let baseStrengthSum = 0;\
+  let trackingMatchedCount = 0;\
+  \
+  state.exercises.forEach(ex => \{\
+    if (ex.bw) return;\
+    const exLogs = state.logs.filter(l => l.exerciseId === ex.id).sort((a,b) => new Date(a.date) - new Date(b.date));\
+    if (exLogs.length < 2) return;\
+    \
+    const latestLog = exLogs[exLogs.length - 1];\
+    const baseLog = exLogs.find(l => new Date(l.date + 'T00:00:00') >= new Date(baseWeightEntry.date + 'T00:00:00'));\
+    \
+    if (baseLog && baseLog.id !== latestLog.id) \{\
+      const latest1Rm = latestLog.reps === 1 ? latestLog.weight : latestLog.weight * (1 + latestLog.reps / 30);\
+      const base1Rm = baseLog.reps === 1 ? baseLog.weight : baseLog.weight * (1 + baseLog.reps / 30);\
+      \
+      strengthSum += latest1Rm;\
+      baseStrengthSum += base1Rm;\
+      trackingMatchedCount++;\
+    \}\
+  \});\
+  \
+  if (trackingMatchedCount === 0 || baseStrengthSum === 0) \{\
+    compWrap.classList.add('hidden');\
+    return;\
+  \}\
+  \
+  compWrap.classList.remove('hidden');\
+  $('wtCompWindow').textContent = `last $\{activeObservedDays\} days`;\
+  \
+  const strengthPctChange = (strengthSum - baseStrengthSum) / baseStrengthSum;\
+  \
+  // Advanced biological partitioning calculation equations formulas matrices\
+  // Scaling factors adjusting metrics for user profile: yearsTraining = 2 (Intermediate standard multipliers values)\
+  const experienceScale = state.composition.yearsTraining === 1 ? 1.0 : (state.composition.yearsTraining === 2 ? 0.6 : 0.3);\
+  \
+  let expectedLeanMassGain = baseWeightEntry.weight * (strengthPctChange * 0.45) * experienceScale;\
+  if (strengthPctChange <= 0) expectedLeanMassGain = weightChange < 0 ? weightChange * 0.35 : 0;\
+  \
+  let leanChange = expectedLeanMassGain;\
+  let fatChange = weightChange - leanChange;\
+  \
+  if (weightChange < 0 && strengthPctChange > 0) \{\
+    // Recomposition sweetspot: losing total load mass but gaining structural leverage indices variables multipliers values properties locks\
+    leanChange = Math.max(0.1, expectedLeanMassGain);\
+    fatChange = weightChange - leanChange;\
+  \}\
+  \
+  const signW = weightChange >= 0 ? "+" : "";\
+  const signL = leanChange >= 0 ? "+" : "";\
+  const signF = fatChange >= 0 ? "+" : "";\
+  \
+  $('wtCompHeadline').textContent = `$\{signW\}$\{weightChange.toFixed(1)\} $\{state.units\} mass shift observed`;\
+  \
+  const maxAbs = Math.max(0.2, Math.abs(weightChange), Math.abs(leanChange), Math.abs(fatChange));\
+  const getPct = val => Math.min(100, (Math.abs(val) / maxAbs) * 100);\
+  \
+  $('wtCompBars').innerHTML = `\
+    <div class="wt-comp-bar-row">\
+      <span class="wt-comp-bar-lbl">Muscle</span>\
+      <div class="wt-comp-bar-track"><div class="wt-comp-bar-fill muscle" style="width:$\{getPct(leanChange)\}%; background:$\{leanChange >= 0 ? 'var(--good)' : 'var(--bad)'\}"></div></div>\
+      <span class="wt-comp-bar-val">$\{signL\}$\{leanChange.toFixed(1)\}</span>\
+    </div>\
+    <div class="wt-comp-bar-row">\
+      <span class="wt-comp-bar-lbl">Fat/Fluid</span>\
+      <div class="wt-comp-bar-track"><div class="wt-comp-bar-fill fat" style="width:$\{getPct(fatChange)\}%; background:$\{fatChange <= 0 ? 'var(--good)' : 'var(--warn)'\}"></div></div>\
+      <span class="wt-comp-bar-val">$\{signF\}$\{fatChange.toFixed(1)\}</span>\
+    </div>\
+  `;\
+  \
+  let insightText = "";\
+  if (weightChange > 0 && leanChange > 0 && fatChange <= 0) \{\
+    insightText = "\uc0\u55356 \u57263  Perfect elite lean bulking vector locked. Gaining crisp lean tissue while stripping adipose density vectors layers assets variables properties.";\
+  \} else if (weightChange < 0 && leanChange >= 0) \{\
+    insightText = "\uc0\u55357 \u56613  Premier structural body-recomposition phase active. Gaining functional movement leverage parameters while shedding localized lipid compartments layer systems locks.";\
+  \} else if (weightChange > 0 && fatChange > leanChange) \{\
+    insightText = "\uc0\u9889  Positive mass caloric loading pattern verified. Focus intensities structures parameters configurations locks to channel energy toward optimal performance adaptation scaling.";\
+  \} else if (weightChange < 0 && leanChange < 0) \{\
+    insightText = "\uc0\u9888 \u65039  Metabolic containment threat flagged. Lean matrix degradation spotted. Increase protein baseline targets and secure high intensity program loads floor variables values properties.";\
+  \} else \{\
+    insightText = "\uc0\u55357 \u56522  Steady adaptations state locked inside current nutritional equilibrium profiles settings definitions.";\
+  \}\
+  \
+  $('wtCompFoot').textContent = insightText;\
+\}\
+\
+\
+/* ==========================================================================\
+   TODAY'S WORKOUT AND COMPLETION LOG MODULE COMPONENT CONSTRUCTIONS\
+   ========================================================================== */\
+\
+function renderTodayWorkoutSummaryBlock() \{\
+  const todayStr = getTodayLocalDateStr();\
+  const logsToday = state.logs.filter(l => l.date === todayStr);\
+  const listContainer = $('poTwList');\
+  \
+  listContainer.innerHTML = "";\
+  \
+  // Group matching items vectors layers configurations elements mapping locks values\
+  const groups = \{\};\
+  logsToday.forEach(l => \{\
+    if (!groups[l.exerciseId]) groups[l.exerciseId] = [];\
+    groups[l.exerciseId].push(l);\
+  \});\
+  \
+  let totalSetsCount = logsToday.length;\
+  let totalCalculatedVolumeSum = 0;\
+  \
+  const trackingGroupKeys = Object.keys(groups);\
+  if (trackingGroupKeys.length === 0) \{\
+    $('poTwEmpty').style.display = "block";\
+    $('poTwSetCount').textContent = "0";\
+    $('poTwTotalVol').textContent = `0 $\{state.units\} lifted`;\
+    $('poTwDoneBtn').style.display = "none";\
+  \} else \{\
+    $('poTwEmpty').style.display = "none";\
+    $('poTwDoneBtn').style.display = "block";\
+    \
+    trackingGroupKeys.forEach(exIdStr => \{\
+      const exId = parseInt(exIdStr, 10);\
+      const ex = state.exercises.find(x => x.id === exId);\
+      const items = groups[exIdStr];\
+      const exNameText = ex ? ex.name : "Custom Movement Set";\
+      \
+      let segmentsTextArray = [];\
+      items.forEach(item => \{\
+        if (ex && ex.bw) \{\
+          segmentsTextArray.push(`$\{item.reps\}r`);\
+          totalCalculatedVolumeSum += item.reps * 75; // bodyweight default constant fallback mass vector loading factor indicator\
+        \} else \{\
+          segmentsTextArray.push(`$\{item.weight\}\'d7$\{item.reps\}`);\
+          totalCalculatedVolumeSum += item.weight * item.reps;\
+        \}\
+      \});\
+      \
+      const li = document.createElement('li');\
+      li.className = "po-tw-item";\
+      li.innerHTML = `\
+        <span class="po-tw-exname">$\{exNameText\}</span>\
+        <span class="po-tw-sets">$\{segmentsTextArray.join(", ")\}</span>\
+        <button type="button" class="po-tw-del" title="Delete entry logs">&times;</button>\
+      `;\
+      \
+      li.querySelector('.po-tw-del').onclick = () => \{\
+        if (confirm(`Wipe logged items for $\{exNameText\} today?`)) \{\
+          state.logs = state.logs.filter(l => !(l.date === todayStr && l.exerciseId === exId));\
+          saveToStorage();\
+          updateExerciseUI();\
+          renderWeightModule();\
+        \}\
+      \};\
+      \
+      listContainer.appendChild(li);\
+    \});\
+    \
+    $('poTwSetCount').textContent = totalSetsCount;\
+    $('poTwTotalVol').textContent = `$\{Math.round(totalCalculatedVolumeSum)\} $\{state.units\} load capacity`;\
+  \}\
+  \
+  // Track button state indicators toggles matching locks configuration targets profiles\
+  const workoutIsDoneForToday = state.completedWorkouts.some(cw => cw.date === todayStr);\
+  const doneBtn = $('poTwDoneBtn');\
+  if (workoutIsDoneForToday) \{\
+    doneBtn.classList.add('is-done');\
+    doneBtn.textContent = "\uc0\u10003  Workout completed";\
+  \} else \{\
+    doneBtn.classList.remove('is-done');\
+    doneBtn.textContent = "Mark workout done";\
+  \}\
+  \
+  renderPastCompletedWorkoutsListRows();\
+\}\
+\
+$('poTwDoneBtn').addEventListener('click', () => \{\
+  const todayStr = getTodayLocalDateStr();\
+  const existingIdx = state.completedWorkouts.findIndex(cw => cw.date === todayStr);\
+  \
+  if (existingIdx !== -1) \{\
+    // Toggle check tracking removal loop context adjustments logic triggers values indicators parameters profiles locks\
+    state.completedWorkouts.splice(existingIdx, 1);\
+  \} else \{\
+    const logsToday = state.logs.filter(l => l.date === todayStr);\
+    if (logsToday.length === 0) return;\
+    \
+    const summaryLines = [];\
+    const grouped = \{\};\
+    logsToday.forEach(l => \{\
+      if (!grouped[l.exerciseId]) grouped[l.exerciseId] = [];\
+      grouped[l.exerciseId].push(l);\
+    \});\
+    \
+    Object.keys(grouped).forEach(exIdStr => \{\
+      const ex = state.exercises.find(x => x.id === parseInt(exIdStr, 10));\
+      const items = grouped[exIdStr];\
+      const name = ex ? ex.name : "Exercise";\
+      const maxLine = ex && ex.bw ? `$\{items[0].reps\} reps` : `$\{items[0].weight\}kg \'d7 $\{items[0].reps\}`;\
+      summaryLines.push(`$\{name\} ($\{maxLine\})`);\
+    \});\
+    \
+    state.completedWorkouts.push(\{\
+      id: Date.now() + Math.random().toString(),\
+      date: todayStr,\
+      summary: summaryLines,\
+      splitName: computeSplitForDate(todayStr).name\
+    \});\
+  \}\
+  \
+  saveToStorage();\
+  renderTodayWorkoutSummaryBlock();\
+\});\
+\
+$('poTwPastToggle').addEventListener('click', () => \{\
+  const body = $('poTwPastBody');\
+  const isExpanded = $('poTwPastToggle').getAttribute('aria-expanded') === 'true';\
+  \
+  if (isExpanded) \{\
+    $('poTwPastToggle').setAttribute('aria-expanded', 'false');\
+    body.style.display = "none";\
+  \} else \{\
+    $('poTwPastToggle').setAttribute('aria-expanded', 'true');\
+    body.style.display = "flex";\
+  \}\
+\});\
+\
+function renderPastCompletedWorkoutsListRows() \{\
+  const container = $('poTwPastBody');\
+  const pastList = [...state.completedWorkouts].sort((a,b) => new Date(b.date) - new Date(a.date));\
+  \
+  $('poTwPastCount').textContent = pastList.length;\
+  container.innerHTML = "";\
+  \
+  if (pastList.length === 0) \{\
+    container.innerHTML = `<div class="po-empty" style="padding:8px 0; font-size:12px">No completed structural sessions cataloged yet.</div>`;\
+    return;\
+  \}\
+  \
+  pastList.forEach(cw => \{\
+    const card = document.createElement('div');\
+    card.className = "po-past-card";\
+    \
+    let linesHtml = "";\
+    if (cw.summary && cw.summary.length > 0) \{\
+      cw.summary.forEach(line => \{\
+        linesHtml += `<p class="po-past-line">\'95 $\{line\}</p>`;\
+      \});\
+    \} else \{\
+      linesHtml += `<p class="po-past-line" style="font-style:italic; color:var(--text-4)">Metrics breakdown summary empty.</p>`;\
+    \}\
+    \
+    const dObj = new Date(cw.date + 'T00:00:00');\
+    const displayDate = dObj.toLocaleDateString('en-US', \{ weekday: 'short', month: 'short', day: 'numeric' \}).toUpperCase();\
+    \
+    card.innerHTML = `\
+      <div class="po-past-head">\
+        <span class="po-past-date">$\{displayDate\} \'b7 <span style="color:var(--good)">$\{cw.splitName || "WORKOUT"\}</span></span>\
+        <button type="button" class="po-past-del" title="Delete completed entry record">&times;</button>\
+      </div>\
+      $\{linesHtml\}\
+    `;\
+    \
+    card.querySelector('.po-past-del').onclick = () => \{\
+      if (confirm("Remove this workout confirmation index sheet? Log entries history stays preserved.")) \{\
+        state.completedWorkouts = state.completedWorkouts.filter(x => x.id !== cw.id);\
+        saveToStorage();\
+        renderTodayWorkoutSummaryBlock();\
+      \}\
+    \};\
+    \
+    container.appendChild(card);\
+  \});\
+\}\
+\
+\
+/* ==========================================================================\
+   PROGRESS GRAPHICS SUB-CORE: MULTI-MODE HOOKS INTERACTIVE VISUAL ENGINE\
+   ========================================================================== */\
+\
+let photos = state.photos || [];\
+let activePhotoId = null;\
+let comparePhotoId = null;\
+let pvDeleteConfirm = false;\
+\
+$('wtProgressLink').addEventListener('click', () => \{\
+  renderProgressPhotosOverlayGrid();\
+  $('wtOverlay').classList.add('is-open');\
+  $('wtOverlay').setAttribute('aria-hidden', 'false');\
+\});\
+\
+$('wtBack').addEventListener('click', () => \{\
+  $('wtOverlay').classList.remove('is-open');\
+  $('wtOverlay').setAttribute('aria-hidden', 'true');\
+\});\
+\
+function renderProgressPhotosOverlayGrid() \{\
+  const grid = $('wtPhotoGrid');\
+  grid.innerHTML = "";\
+  photos = state.photos || [];\
+  \
+  if (photos.length === 0) \{\
+    grid.innerHTML = `<div class="wt-photo-empty">No tracking photos saved yet. Snap your first baseline condition look below.</div>`;\
+    return;\
+  \}\
+  \
+  const chronPhotos = [...photos].sort((a,b) => new Date(b.dateKey) - new Date(a.dateKey));\
+  chronPhotos.forEach(p => \{\
+    const box = document.createElement('div');\
+    box.className = "wt-pbox";\
+    box.innerHTML = `\
+      <img src="$\{p.dataUrl\}" alt="Progress entry point snapshot visual matching load index metrics layers">\
+      <div class="wt-pbox-lbl">\
+        <span class="wt-pbox-date">$\{photoFmtDate(p.dateKey)\}</span>\
+        <span class="wt-pbox-wt">$\{p.weight || '\'97'\}</span>\
+      </div>\
+    `;\
+    box.onclick = () => openPhotoViewOverlaySingleWindow(p.id);\
+    grid.appendChild(box);\
+  \});\
+\}\
+\
+function photoFmtDate(dk) \{\
+  if (!dk) return "LOG";\
+  const parts = dk.split('-');\
+  if (parts.length !== 3) return dk;\
+  const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];\
+  const mIdx = parseInt(parts[1], 10) - 1;\
+  return `$\{parts[2]\} $\{months[mIdx] || 'MUT'\} $\{parts[0].substring(2)\}`;\
+\}\
+\
+let camStream = null;\
+let camFacing = 'environment';\
+\
+async function openInAppCamera() \{\
+  $('wtCam').classList.add('is-open');\
+  $('wtCam').setAttribute('aria-hidden', 'false');\
+  try \{\
+    camStream = await navigator.mediaDevices.getUserMedia(\{ video: \{ facingMode: \{ ideal: camFacing \} \}, audio: false \});\
+    $('wtCamVideo').srcObject = camStream;\
+  \} catch (e) \{\
+    try \{\
+      camStream = await navigator.mediaDevices.getUserMedia(\{ video: true, audio: false \});\
+      $('wtCamVideo').srcObject = camStream;\
+    \} catch (e2) \{\
+      closeInAppCamera();\
+      $('wtFileLibrary').click(); // Automatic trigger fallback option anchor link maps structures bounds tracking systems security pipeline logs rules\
+      throw e2;\
+    \}\
+  \}\
+\}\
+\
+function closeInAppCamera() \{\
+  if (camStream) \{\
+    camStream.getTracks().forEach(t => t.stop());\
+    camStream = null;\
+  \}\
+  $('wtCamVideo').srcObject = null;\
+  $('wtCam').classList.remove('is-open');\
+  $('wtCam').setAttribute('aria-hidden', 'true');\
+\}\
+\
+$('wtTakePhotoBtn').addEventListener('click', async () => \{\
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) \{\
+    try \{ await openInAppCamera(); return; \} catch (e) \{\}\
+  \}\
+  $('wtFileCamera').click();\
+\});\
+\
+$('wtFileCamera').addEventListener('change', (e) => \{\
+  const f = e.target.files && e.target.files[0];\
+  if (f) processFileToBase64PhotoString(f);\
+  e.target.value = '';\
+\});\
+\
+$('wtFromLibraryBtn').addEventListener('click', () => $('wtFileLibrary').click());\
+$('wtFileLibrary').addEventListener('change', (e) => \{\
+  const f = e.target.files && e.target.files[0];\
+  if (f) processFileToBase64PhotoString(f);\
+  e.target.value = '';\
+\});\
+\
+$('wtCamCancel').addEventListener('click', closeInAppCamera);\
+$('wtCamFlip').addEventListener('click', async () => \{\
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';\
+  if (camStream) camStream.getTracks().forEach(t => t.stop());\
+  try \{ await openInAppCamera(); \} catch (e) \{\}\
+\});\
+\
+$('wtCamShutter').addEventListener('click', () => \{\
+  const video = $('wtCamVideo'), canvas = $('wtCamCanvas');\
+  if (!video.videoWidth) return;\
+  canvas.width = video.videoWidth;\
+  canvas.height = video.videoHeight;\
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);\
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.82);\
+  closeInAppCamera();\
+  appendPhotoToDatabaseObjectArray(dataUrl);\
+\});\
+\
+function processFileToBase64PhotoString(file) \{\
+  const rdr = new FileReader();\
+  rdr.onload = (e) => \{\
+    appendPhotoToDatabaseObjectArray(e.target.result);\
+  \};\
+  rdr.readAsDataURL(file);\
+\}\
+\
+function appendPhotoToDatabaseObjectArray(dUrl) \{\
+  const todayStr = getTodayLocalDateStr();\
+  const matchingWeight = state.weights.find(w => w.date === todayStr);\
+  const labelWeight = matchingWeight ? `$\{matchingWeight.weight.toFixed(1)\} $\{state.units\}` : "\'97";\
+  \
+  const pObj = \{\
+    id: 'img-' + Date.now() + Math.random().toString(36).substring(2,7),\
+    dateKey: todayStr,\
+    weight: labelWeight,\
+    dataUrl: dUrl\
+  \};\
+  \
+  state.photos.push(pObj);\
+  saveToStorage();\
+  renderProgressPhotosOverlayGrid();\
+\}\
+\
+function openPhotoViewOverlaySingleWindow(id) \{\
+  const p = state.photos.find(x => x.id === id);\
+  if (!p) return;\
+  \
+  activePhotoId = id;\
+  $('wtViewerImg').src = p.dataUrl;\
+  $('wtViewerDate').textContent = photoFmtDate(p.dateKey).toUpperCase();\
+  $('wtViewerWeight').textContent = p.weight || '\'97';\
+  \
+  $('wtViewer').dataset.mode = 'single';\
+  $('wtViewer').classList.add('is-open');\
+  $('wtViewer').setAttribute('aria-hidden', 'false');\
+  \
+  pvDeleteConfirm = false;\
+  $('wtViewerDelete').textContent = 'Delete';\
+  $('wtViewerDelete').classList.remove('is-confirm');\
+  \
+  $('wtViewerCompare').disabled = state.photos.length < 2;\
+  $('wtViewerCompare').style.opacity = state.photos.length < 2 ? '0.4' : '';\
+\}\
+\
+function closePhotoViewerOverlayWindow() \{\
+  $('wtViewer').classList.remove('is-open');\
+  $('wtViewer').setAttribute('aria-hidden', 'true');\
+  $('wtViewer').dataset.mode = 'single';\
+  activePhotoId = null;\
+  comparePhotoId = null;\
+\}\
+\
+$('wtViewerClose').addEventListener('click', closePhotoViewerOverlayWindow);\
+$('wtCompareClose').addEventListener('click', closePhotoViewerOverlayWindow);\
+\
+$('wtViewerDelete').addEventListener('click', () => \{\
+  if (!pvDeleteConfirm) \{\
+    pvDeleteConfirm = true;\
+    $('wtViewerDelete').textContent = 'Confirm Wipe?';\
+    $('wtViewerDelete').classList.add('is-confirm');\
+    return;\
+  \}\
+  state.photos = state.photos.filter(x => x.id !== activePhotoId);\
+  saveToStorage();\
+  closePhotoViewerOverlayWindow();\
+  renderProgressPhotosOverlayGrid();\
+\});\
+\
+$('wtViewerCompare').addEventListener('click', () => \{\
+  if (state.photos.length < 2) return;\
+  const currentPhoto = state.photos.find(x => x.id === activePhotoId);\
+  \
+  // Choose fallback comparative anchor target items metrics\
+  const pool = state.photos.filter(x => x.id !== activePhotoId).sort((a,b) => new Date(a.dateKey) - new Date(b.dateKey));\
+  comparePhotoId = pool[0].id; // Assign base chronology point first item standard loop entry element proxy metric value\
+  \
+  renderCompareModeStageLayout();\
+  $('wtViewer').dataset.mode = 'compare';\
+\});\
+\
+$('wtCompareBack').addEventListener('click', () => \{\
+  $('wtViewer').dataset.mode = 'single';\
+  comparePhotoId = null;\
+\});\
+\
+function renderCompareModeStageLayout() \{\
+  const pA = state.photos.find(x => x.id === activePhotoId);\
+  const pB = state.photos.find(x => x.id === comparePhotoId);\
+  if (!pA || !pB) return;\
+  \
+  $('wtCmpImgA').src = pA.dataUrl;\
+  $('wtCmpMetaA').textContent = `$\{photoFmtDate(pA.dateKey)\} ($\{pA.weight || '\'97'\})`;\
+  \
+  $('wtCmpImgB').src = pB.dataUrl;\
+  $('wtCmpMetaB').textContent = `$\{photoFmtDate(pB.dateKey)\} ($\{pB.weight || '\'97'\})`;\
+  \
+  // Calculate delta variance values formulas loop indices blocks values properties markers\
+  const wA = extractNumericWeightValueFromLabelString(pA.weight);\
+  const wB = extractNumericWeightValueFromLabelString(pB.weight);\
+  \
+  const headlineWrap = $('wtCompareHeadline');\
+  if (wA !== null && wB !== null) \{\
+    const diff = wA - wB;\
+    const absDiff = Math.abs(diff).toFixed(1);\
+    if (diff > 0) \{\
+      headlineWrap.textContent = `\uc0\u55357 \u56520  Mass accumulation shift: +$\{absDiff\} $\{state.units\} gained inside sequence gap window tracking metrics`;\
+      headlineWrap.className = "wt-compare-headline up";\
+    \} else if (diff < 0) \{\
+      headlineWrap.textContent = `\uc0\u55357 \u56521  Caloric deficit lean compression: -$\{absDiff\} $\{state.units\} shredded inside delta window parameters frame`;\
+      headlineWrap.className = "wt-compare-headline down";\
+    \} else \{\
+      headlineWrap.textContent = "\uc0\u9878 \u65039  Mass baseline stabilized. Perfect body weight equilibrium lock confirmed across targets anchors.";\
+      headlineWrap.className = "wt-compare-headline flat";\
+    \}\
+  \} else \{\
+    headlineWrap.textContent = "Visual composition assessment timeline activated.";\
+    headlineWrap.className = "wt-compare-headline flat";\
+  \}\
+\}\
+\
+function extractNumericWeightValueFromLabelString(str) \{\
+  if (!str) return null;\
+  const m = String(str).match(/-?\\d+(\\.\\d+)?/);\
+  return m ? parseFloat(m[0]) : null;\
+\}\
+\
+$('wtCmpSideB').addEventListener('click', () => \{\
+  const availablePool = state.photos.filter(x => x.id !== activePhotoId);\
+  if (availablePool.length <= 1) return;\
+  \
+  let currentIdx = availablePool.findIndex(x => x.id === comparePhotoId);\
+  let nextIdx = (currentIdx + 1) % availablePool.length;\
+  \
+  comparePhotoId = availablePool[nextIdx].id;\
+  renderCompareModeStageLayout();\
+\});\
+\
+$('wtCompareDelete').addEventListener('click', () => \{\
+  if (confirm("Wipe the targeted background comparison picture asset item?")) \{\
+    state.photos = state.photos.filter(x => x.id !== comparePhotoId);\
+    saveToStorage();\
+    \
+    if (state.photos.length < 2) \{\
+      $('wtViewer').dataset.mode = 'single';\
+      comparePhotoId = null;\
+    \} else \{\
+      const pool = state.photos.filter(x => x.id !== activePhotoId).sort((a,b) => new Date(a.dateKey) - new Date(b.dateKey));\
+      comparePhotoId = pool[0].id;\
+      renderCompareModeStageLayout();\
+    \}\
+    renderProgressPhotosOverlayGrid();\
+  \}\
+\});\
+\
+\
+/* ==========================================================================\
+   APP INITIALIZATION AND ASYNCHRONOUS DATABASE REALTIME SYNCHRONIZATION\
+   ========================================================================== */\
+\
+(async function init() \{\
+  loadState();\
+  updateDayPill();\
+  renderGymSeg();\
+  renderDaySeg();\
+  renderExerciseSelect();\
+  updateExerciseUI();\
+  renderWeightModule();\
+\
+  // Establish live network cloud sync if matching keys parameters have been injected.\
+  if (SUPABASE_URL.indexOf('PASTE-') === 0 || SUPABASE_KEY.indexOf('PASTE-') === 0) return;\
+  \
+  try \{\
+    pcSupa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);\
+    const \{ data, error \} = await pcSupa\
+      .from('app_state')\
+      .select('data')\
+      .eq('key', APP_KEY)\
+      .maybeSingle();\
+      \
+    if (!error && data && data.data && Object.keys(data.data).length > 0) \{\
+      pcLastSyncedJson = JSON.stringify(data.data);\
+      pcMaybeApplyRemote(data.data);\
+    \} else if (Object.keys(pcCollectState()).length > 0) \{\
+      pcSchedulePush();\
+    \}\
+    \
+    // Subscribe to change-logs events hooks parameters mappings triggers metrics variables real-time updates loops fields\
+    pcSupa.channel('app_state_' + APP_KEY)\
+      .on('postgres_changes', \{\
+        event: '*',\
+        schema: 'public',\
+        table: 'app_state',\
+        filter: 'key=eq.' + APP_KEY,\
+      \}, (payload) => \{\
+        if (!payload.new || !payload.new.data) return;\
+        const incoming = JSON.stringify(payload.new.data);\
+        if (incoming === pcLastSyncedJson) return; // Echo tracking verification short circuit loop skip trace metrics properties parameters lock targets\
+        pcLastSyncedJson = incoming;\
+        pcMaybeApplyRemote(payload.new.data);\
+      \})\
+      .subscribe();\
+  \} catch (_) \{\}\
+\})();\
+</script>\
+</body>\
+</html>}
